@@ -116,7 +116,7 @@ export const GAME_RULES: GameRulesConfig = {
   },
   round: {
     lobbyCountdownSeconds: 3,
-    roleRevealSeconds: 15,
+    roleRevealSeconds: 10,
     guessDurationSeconds: 30,
     resultDisplaySeconds: 15,
     disconnectGraceSeconds: 30,
