@@ -102,7 +102,8 @@ export function CharacterCard({
             }}
             onKeyUp={() => setHoldingPeek(false)}
             disabled={lockedOpen}
-            className="btn btn-ghost btn-sm"
+            style={{ WebkitTouchCallout: "none" }}
+            className="btn btn-ghost btn-sm touch-none select-none"
           >
             <Hand className="h-4 w-4" aria-hidden="true" />
             Hold to peek

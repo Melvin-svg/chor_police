@@ -152,7 +152,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="print-band" aria-hidden="true" />
-      <div className="min-h-svh px-4 pb-12 pt-3 sm:px-6 lg:px-8">
+      <div className="min-h-svh px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:px-8">
         <nav
           className="mx-auto mb-5 flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2"
           aria-label="Game status"

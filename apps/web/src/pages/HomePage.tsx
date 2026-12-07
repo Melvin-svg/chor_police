@@ -27,7 +27,10 @@ const NAME_IDEAS = ["Vikram", "Padmini", "Birbal", "Arjun", "Ananya", "Kabir", "
 
 function ChitFan({ selected, onSelect }: { selected: Role; onSelect: (role: Role) => void }) {
   return (
-    <div className="relative mx-auto aspect-[100/64] w-full max-w-[600px]" style={{ containerType: "inline-size" }}>
+    <div
+      className="relative mx-auto aspect-[100/66] w-full max-w-[600px] overflow-x-clip px-2"
+      style={{ containerType: "inline-size" }}
+    >
       {ALL_ROLES.map((role, i) => {
         const meta = ROLE_METADATA[role];
         const tone = ROLE_TONES[role];

@@ -146,7 +146,7 @@ export function CourtTable({
                   disabled={disabled}
                   onClick={() => onPickChit(chit.index)}
                   aria-label={owner ? `Chit ${chit.index + 1}, taken by ${owner.nickname}` : `Pick chit ${chit.index + 1}`}
-                  className={`chit-folded relative flex h-12 w-10 items-center justify-center rounded-[4px] font-hand text-lg text-ink sm:h-14 sm:w-11 ${
+                  className={`chit-folded relative flex h-10 w-8 items-center justify-center rounded-[4px] font-hand text-base text-ink sm:h-14 sm:w-11 sm:text-lg ${
                     pickedByMe ? "ring-2 ring-leaf" : ""
                   } ${disabled ? "cursor-default" : "cursor-pointer"}`}
                   style={{ rotate: `${[-8, 5, -3, 7, -6][chit.index % 5]}deg` }}
@@ -200,12 +200,11 @@ export function CourtTable({
   return (
     <div>
       <div
-        className="relative mx-auto aspect-square w-full max-w-[600px] [--r:36%] [--disc:50px] sm:[--r:39%] sm:[--disc:64px]"
-        style={{ marginBottom: "clamp(36px, 8vw, 48px)" }}
+        className="relative mx-auto mb-14 aspect-square w-full max-w-[600px] [--r:34%] [--disc:46px] sm:mb-12 sm:[--r:39%] sm:[--disc:64px]"
       >
         <Durrie />
 
-        <div className="absolute left-1/2 top-1/2 z-10 w-[42%] -translate-x-1/2 -translate-y-1/2 text-center">
+        <div className="absolute left-1/2 top-1/2 z-10 w-[48%] -translate-x-1/2 -translate-y-1/2 text-center sm:w-[42%]">
           {renderCenter()}
         </div>
 
@@ -287,7 +286,7 @@ export function CourtTable({
             top: `calc(50% + ${sin.toFixed(4)} * var(--r))`,
           };
           const wrapperClass =
-            "absolute z-20 flex w-[96px] -translate-x-1/2 translate-y-[calc(var(--disc)*-0.5)] flex-col items-center text-center sm:w-[132px]";
+            "absolute z-20 flex w-[86px] -translate-x-1/2 translate-y-[calc(var(--disc)*-0.5)] flex-col items-center text-center sm:w-[132px]";
 
           return (
             <motion.div
@@ -341,7 +340,7 @@ export function CourtTable({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            className="sticky bottom-3 z-30 mx-auto flex max-w-[600px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-madder/30 bg-paper px-4 py-3 shadow-[0_12px_28px_-14px_rgba(43,29,22,0.55)]"
+            className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-[600px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-madder/30 bg-paper px-4 py-3 shadow-[0_12px_28px_-14px_rgba(43,29,22,0.55)]"
             role="dialog"
             aria-label="Confirm accusation"
           >
