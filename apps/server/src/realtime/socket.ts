@@ -181,35 +181,39 @@ export function attachSocketHandlers(deps: {
         return;
       }
 
-      const { nickname, sessionToken } = parsed.data;
-      if (sessionToken) {
-        const existing = sessionService.verifySessionToken(sessionToken);
-        if (existing) {
-          sessionService.updateNickname(existing.playerId, nickname);
-          socket.data.playerId = existing.playerId;
-          socket.data.nickname = existing.nickname;
-          socket.emit(SOCKET_EVENTS.SERVER.SESSION_READY, {
-            playerId: existing.playerId,
-            sessionToken,
-            nickname: existing.nickname,
-          });
-          const room = roomService.markSocketConnected(
-            existing.playerId,
-            socket.id,
-            existing.nickname
-          );
-          if (room) {
-            void socket.join(room.roomId);
-            gameService.resyncPlayer(existing.playerId, socket.id);
+      try {
+        const { nickname, sessionToken } = parsed.data;
+        if (sessionToken) {
+          const existing = sessionService.verifySessionToken(sessionToken);
+          if (existing) {
+            sessionService.updateNickname(existing.playerId, nickname);
+            socket.data.playerId = existing.playerId;
+            socket.data.nickname = existing.nickname;
+            socket.emit(SOCKET_EVENTS.SERVER.SESSION_READY, {
+              playerId: existing.playerId,
+              sessionToken,
+              nickname: existing.nickname,
+            });
+            const room = roomService.markSocketConnected(
+              existing.playerId,
+              socket.id,
+              existing.nickname
+            );
+            if (room) {
+              void socket.join(room.roomId);
+              gameService.resyncPlayer(existing.playerId, socket.id);
+            }
+            return;
           }
-          return;
         }
-      }
 
-      const created = sessionService.createGuestSession(nickname);
-      socket.data.playerId = created.playerId;
-      socket.data.nickname = created.nickname;
-      socket.emit(SOCKET_EVENTS.SERVER.SESSION_READY, created);
+        const created = sessionService.createGuestSession(nickname);
+        socket.data.playerId = created.playerId;
+        socket.data.nickname = created.nickname;
+        socket.emit(SOCKET_EVENTS.SERVER.SESSION_READY, created);
+      } catch (err) {
+        handleActionError(socket, err);
+      }
     });
 
     socket.on(SOCKET_EVENTS.CLIENT.QUEUE_JOIN, (rawPayload) => {

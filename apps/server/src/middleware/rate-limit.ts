@@ -10,6 +10,16 @@ export class SlidingWindowRateLimiter {
   check(key: string, maxRequests: number, windowMs: number): boolean {
     const now = Date.now();
     const cutoff = now - windowMs;
+
+    if (this.buckets.size > 500) {
+      for (const [bucketKey, existing] of this.buckets) {
+        const latest = existing.timestamps[existing.timestamps.length - 1] ?? 0;
+        if (latest <= cutoff) {
+          this.buckets.delete(bucketKey);
+        }
+      }
+    }
+
     const bucket = this.buckets.get(key) ?? { timestamps: [] };
     bucket.timestamps = bucket.timestamps.filter((ts) => ts > cutoff);
 

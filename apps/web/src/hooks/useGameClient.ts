@@ -162,7 +162,13 @@ export function useGameClient(options: UseGameClientOptions = {}) {
           ...prev,
           error: payload,
           ...(wasKicked
-            ? { room: null, myRole: null, roundResult: null, matchResult: null }
+            ? {
+                room: null,
+                myRole: null,
+                secretClue: null,
+                roundResult: null,
+                matchResult: null,
+              }
             : {}),
         };
       });
@@ -276,24 +282,24 @@ export function useGameClient(options: UseGameClientOptions = {}) {
   }, []);
 
   const fillWithBots = useCallback(() => {
-    soundFX.playClick();
+    if (!muteSound) soundFX.playClick();
     socketRef.current?.emit(SOCKET_EVENTS.CLIENT.ROOM_FILL_BOTS, {});
-  }, []);
+  }, [muteSound]);
 
   const clearBots = useCallback(() => {
-    soundFX.playClick();
+    if (!muteSound) soundFX.playClick();
     socketRef.current?.emit(SOCKET_EVENTS.CLIENT.ROOM_CLEAR_BOTS, {});
-  }, []);
+  }, [muteSound]);
 
   const submitGuess = useCallback(
     (targetPlayerId: string) => {
-      soundFX.playAccuse();
+      if (!muteSound) soundFX.playAccuse();
       socketRef.current?.emit(SOCKET_EVENTS.CLIENT.GAME_GUESS, {
         targetPlayerId,
         roundId: state.room?.currentRoundId,
       });
     },
-    [state.room?.currentRoundId]
+    [muteSound, state.room?.currentRoundId]
   );
 
   const markReadyNextRound = useCallback(() => {

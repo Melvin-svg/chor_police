@@ -98,7 +98,14 @@ export class GameService {
     room.phaseTimer = setTimeout(() => {
       room.phaseTimer = undefined;
       if (room.status === "COUNTDOWN") {
-        this.startRound(room);
+        try {
+          this.startRound(room);
+        } catch (err) {
+          logger.error("timer.start_round_failed", {
+            roomId: room.roomId,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
       }
     }, delayMs);
   }
@@ -156,24 +163,38 @@ export class GameService {
       room.botActionTimer = setTimeout(() => {
         room.botActionTimer = undefined;
         if (room.status !== "ROLE_REVEAL" || room.currentRound?.roundId !== roundId) return;
-        for (const bot of bots) {
-          if (bot.playerId in room.currentRound.roleAssignment) continue;
-          const freeIndices = room.currentRound.chitPickByIndex
-            .map((owner, idx) => (owner === null ? idx : -1))
-            .filter((idx) => idx !== -1);
-          if (freeIndices.length > 0) {
-            const pickIdx = freeIndices[crypto.randomInt(0, freeIndices.length)];
-            this.assignChitToPlayer(room, bot.playerId, pickIdx);
+        try {
+          for (const bot of bots) {
+            if (bot.playerId in room.currentRound.roleAssignment) continue;
+            const freeIndices = room.currentRound.chitPickByIndex
+              .map((owner, idx) => (owner === null ? idx : -1))
+              .filter((idx) => idx !== -1);
+            if (freeIndices.length > 0) {
+              const pickIdx = freeIndices[crypto.randomInt(0, freeIndices.length)];
+              this.assignChitToPlayer(room, bot.playerId, pickIdx);
+            }
           }
+          this.broadcastState(room);
+        } catch (err) {
+          logger.error("timer.bot_pick_failed", {
+            roomId: room.roomId,
+            error: err instanceof Error ? err.message : String(err),
+          });
         }
-        this.broadcastState(room);
       }, botPickDelay);
     }
 
     room.phaseTimer = setTimeout(() => {
       room.phaseTimer = undefined;
       if (room.status === "ROLE_REVEAL") {
-        this.enterGuessingPhase(room);
+        try {
+          this.enterGuessingPhase(room);
+        } catch (err) {
+          logger.error("timer.enter_guessing_failed", {
+            roomId: room.roomId,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
       }
     }, revealMs);
   }
@@ -269,7 +290,14 @@ export class GameService {
     room.phaseTimer = setTimeout(() => {
       room.phaseTimer = undefined;
       if (room.status === "GUESSING") {
-        this.finalizeRound(room, true);
+        try {
+          this.finalizeRound(room, true);
+        } catch (err) {
+          logger.error("timer.finalize_round_failed", {
+            roomId: room.roomId,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
       }
     }, guessMs);
 
@@ -284,13 +312,20 @@ export class GameService {
         const emoteDelay = 450 + crypto.randomInt(0, Math.min(900, Math.max(200, Math.floor(guessMs / 3))));
         const timer = setTimeout(() => {
           if (room.status !== "GUESSING" || room.currentRound?.roundId !== round.roundId) return;
-          const isBotChor = bot.playerId === round.chorPlayerId;
-          const emote: EmoteType = isBotChor
-            ? crypto.randomInt(0, 100) < 58
-              ? "INNOCENT"
-              : "SWEATING"
-            : (["INNOCENT", "POINTING", "SMIRKING"] as const)[crypto.randomInt(0, 3)];
-          this.sendEmote(bot.playerId, emote, round.roundId);
+          try {
+            const isBotChor = bot.playerId === round.chorPlayerId;
+            const emote: EmoteType = isBotChor
+              ? crypto.randomInt(0, 100) < 58
+                ? "INNOCENT"
+                : "SWEATING"
+              : (["INNOCENT", "POINTING", "SMIRKING"] as const)[crypto.randomInt(0, 3)];
+            this.sendEmote(bot.playerId, emote, round.roundId);
+          } catch (err) {
+            logger.error("timer.bot_emote_failed", {
+              roomId: room.roomId,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          }
         }, emoteDelay);
         room.botEmoteTimers.push(timer);
       }
@@ -310,32 +345,39 @@ export class GameService {
           return;
         }
 
-        // Bot Sipahi may use the match's 1x Royal Spyglass power-up
-        if (!room.secretClueUsedInMatch && crypto.randomInt(0, 100) < 50) {
-          try {
-            this.requestSecretClue(sipahi.playerId, round.roundId);
-          } catch {
-            // Ignore if unavailable
+        try {
+          // Bot Sipahi may use the match's 1x Royal Spyglass power-up
+          if (!room.secretClueUsedInMatch && crypto.randomInt(0, 100) < 50) {
+            try {
+              this.requestSecretClue(sipahi.playerId, round.roundId);
+            } catch {
+              // Ignore if unavailable
+            }
           }
-        }
 
-        const clearedId = round.spyglassClearedPlayerId;
-        const candidates = room.players.filter(
-          (p) => p.playerId !== sipahi.playerId && p.playerId !== clearedId
-        );
-        if (candidates.length === 0) return;
+          const clearedId = round.spyglassClearedPlayerId;
+          const candidates = room.players.filter(
+            (p) => p.playerId !== sipahi.playerId && p.playerId !== clearedId
+          );
+          if (candidates.length === 0) return;
 
-        // Weight guesses toward nervous/suspicious tells ("SWEATING" = 3, "SMIRKING" = 2, others = 1)
-        const weightedPool: string[] = [];
-        for (const c of candidates) {
-          const tell = round.recentEmotes.find((e) => e.playerId === c.playerId)?.emote;
-          const weight = tell === "SWEATING" ? 3 : tell === "SMIRKING" ? 2 : 1;
-          for (let w = 0; w < weight; w++) {
-            weightedPool.push(c.playerId);
+          // Weight guesses toward nervous/suspicious tells ("SWEATING" = 3, "SMIRKING" = 2, others = 1)
+          const weightedPool: string[] = [];
+          for (const c of candidates) {
+            const tell = round.recentEmotes.find((e) => e.playerId === c.playerId)?.emote;
+            const weight = tell === "SWEATING" ? 3 : tell === "SMIRKING" ? 2 : 1;
+            for (let w = 0; w < weight; w++) {
+              weightedPool.push(c.playerId);
+            }
           }
+          const pick = weightedPool[crypto.randomInt(0, weightedPool.length)];
+          this.submitGuess(sipahi.playerId, pick, round.roundId);
+        } catch (err) {
+          logger.error("timer.bot_guess_failed", {
+            roomId: room.roomId,
+            error: err instanceof Error ? err.message : String(err),
+          });
         }
-        const pick = weightedPool[crypto.randomInt(0, weightedPool.length)];
-        this.submitGuess(sipahi.playerId, pick, round.roundId);
       }, thinkMs);
     }
   }
@@ -505,7 +547,14 @@ export class GameService {
     room.phaseTimer = setTimeout(() => {
       room.phaseTimer = undefined;
       if (room.status === "ROUND_RESULT") {
-        this.advanceAfterRoundResult(room);
+        try {
+          this.advanceAfterRoundResult(room);
+        } catch (err) {
+          logger.error("timer.advance_round_failed", {
+            roomId: room.roomId,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
       }
     }, resultMs);
 
@@ -661,8 +710,8 @@ export class GameService {
       return;
     }
 
-    // If all players are disconnected, close room cleanly
-    if (room.players.every((p) => !p.connected)) {
+    // If no connected human players remain (even if AI bots remain), close the room cleanly
+    if (room.players.every((p) => !p.connected || p.isBot)) {
       this.roomService.closeRoom(room.roomId, "all_players_disconnected");
     }
   }

@@ -577,4 +577,66 @@ describe("5-client realtime game flow & security", () => {
     const newRoom = await newRoomPromise;
     expect(newRoom.roomId).not.toBe(created.roomId);
   });
+
+  it("handles malformed HTTP JSON cleanly and closes bot rooms when the only human grace-expires", async () => {
+    (GAME_RULES.round as { lobbyCountdownSeconds: number }).lobbyCountdownSeconds = 0.05;
+    (GAME_RULES.round as { disconnectGraceSeconds: number }).disconnectGraceSeconds = 0.05;
+    const originalGrace = 30;
+
+    try {
+      const { app, baseUrl } = await startTestServer();
+
+      // Malformed JSON should return structured 400 JSON instead of HTML stack trace
+      const badJsonRes = await fetch(`${baseUrl}/api/v1/guest/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{bad-json",
+      });
+      expect(badJsonRes.status).toBe(400);
+      const errBody = (await badJsonRes.json()) as { code: string };
+      expect(errBody.code).toBe("INVALID_JSON");
+
+      // Solo human + 4 bots: when human disconnects mid-round and grace expires, room closes cleanly
+      const host = await connectPlayer(baseUrl, "SoloGrace");
+      clients.push(host.socket);
+
+      const filledPromise = new Promise<PublicRoomState>((resolve) => {
+        const handler = (s: PublicRoomState) => {
+          if (s.players.length === 5) {
+            host.socket.off(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+            resolve(s);
+          }
+        };
+        host.socket.on(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+      });
+
+      const revealPromise = new Promise<void>((resolve) => {
+        const handler = (s: PublicRoomState) => {
+          if (s.status === "ROLE_REVEAL") {
+            host.socket.off(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+            resolve();
+          }
+        };
+        host.socket.on(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+      });
+
+      host.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_CREATE, {});
+      await new Promise((r) => setTimeout(r, 30));
+      host.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_FILL_BOTS, {});
+      const filled = await filledPromise;
+
+      host.socket.emit(SOCKET_EVENTS.CLIENT.LOBBY_READY, { ready: true });
+      await new Promise((r) => setTimeout(r, 30));
+      host.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_START, {});
+      await revealPromise;
+
+      host.socket.disconnect();
+      await new Promise((r) => setTimeout(r, 140));
+
+      expect(app.roomService.getRoomById(filled.roomId)).toBeNull();
+    } finally {
+      (GAME_RULES.round as { disconnectGraceSeconds: number }).disconnectGraceSeconds =
+        originalGrace;
+    }
+  });
 });

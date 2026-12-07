@@ -42,7 +42,9 @@ export function ResultsPage({ room, matchResult, myPlayerId, onRematch, onLeaveR
           </motion.div>
           <div className="min-w-0 flex-1">
             <h1 className="text-[clamp(34px,6vw,60px)]">
-              {matchResult.isTie ? `${joinNames(winnerNames)} share the crown` : `${winnerNames[0]} wins the crown`}
+              {matchResult.isTie
+                ? `${joinNames(winnerNames)} share the crown`
+                : `${winnerNames[0] ?? "Winner"} wins the crown`}
             </h1>
             <p className="mt-1 text-paper/85 num">
               {formatPoints(topScore)} points after {matchResult.roundsPlayed} rounds

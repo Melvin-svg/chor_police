@@ -95,6 +95,25 @@ export function createServerApp(corsOrigin?: string | string[]): AppInstance {
     })
   );
 
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      logger.error("http.unhandled_error", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      const isJsonSyntax =
+        err instanceof SyntaxError && "status" in err && (err as { status?: number }).status === 400;
+      res.status(isJsonSyntax ? 400 : 500).json({
+        code: isJsonSyntax ? "INVALID_JSON" : "INTERNAL_ERROR",
+        message: isJsonSyntax ? "Malformed JSON request body" : "Internal server error",
+      });
+    }
+  );
+
   // Also serve built frontend static assets if present (handy when opening API_PORT directly)
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const webDistDir = path.resolve(__dirname, "../../web/dist");

@@ -36,6 +36,7 @@ export function SandboxPage() {
   const pendingCreateAfterSignInRef = useRef(false);
   const autoCreateRequestedRef = useRef(false);
   const autoReadyAndStartRef = useRef(false);
+  const sentReadyIdsRef = useRef<Set<string>>(new Set());
 
   const allConnected = slots.every((s) => s.state.connected);
   const allSignedIn = slots.every((s) => Boolean(s.state.session));
@@ -82,23 +83,29 @@ export function SandboxPage() {
     });
   }, [pendingAutoJoinCode, slots]);
 
-  // Quick Launch flow: once all 5 are in the room, mark all ready and start match
+  // Quick Launch flow: once all 5 are in the room, mark all ready once and start match
   useEffect(() => {
     if (!autoReadyAndStartRef.current || !hostRoom || hostRoom.status !== "WAITING") return;
     if (!allInSameRoom || hostRoom.players.length < 5) return;
 
     const unreadySlots = slots.filter((s) => {
-      const me = hostRoom.players.find((p) => p.playerId === s.state.session?.playerId);
-      return !me?.ready;
+      const pid = s.state.session?.playerId;
+      const me = hostRoom.players.find((p) => p.playerId === pid);
+      return Boolean(pid && !me?.ready && !sentReadyIdsRef.current.has(pid));
     });
 
     if (unreadySlots.length > 0) {
-      unreadySlots.forEach((s) => s.actions.toggleReady(true));
+      unreadySlots.forEach((s) => {
+        const pid = s.state.session?.playerId;
+        if (pid) sentReadyIdsRef.current.add(pid);
+        s.actions.toggleReady(true);
+      });
       return;
     }
 
     if (allReady) {
       autoReadyAndStartRef.current = false;
+      sentReadyIdsRef.current.clear();
       slot0.actions.startMatch();
     }
   }, [hostRoom, allInSameRoom, allReady, slots, slot0.actions]);
@@ -168,6 +175,7 @@ export function SandboxPage() {
     pendingCreateAfterSignInRef.current = false;
     autoCreateRequestedRef.current = false;
     autoReadyAndStartRef.current = false;
+    sentReadyIdsRef.current.clear();
     setPendingAutoJoinCode(null);
 
     if (slot0.state.room) {
