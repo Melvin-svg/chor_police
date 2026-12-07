@@ -119,7 +119,7 @@ export function CourtTable({
   }, [players, myPlayerId]);
 
   const sipahiId = publicReveals.find((r) => r.role === "SIPAHI")?.playerId;
-  const sipahiName = players.find((p) => p.playerId === sipahiId)?.nickname ?? "The Sipahi";
+  const sipahiName = players.find((p) => p.playerId === sipahiId)?.nickname ?? "The Police";
 
   const renderCenter = () => {
     if (status === "ROLE_REVEAL") {

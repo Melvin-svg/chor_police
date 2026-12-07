@@ -511,7 +511,7 @@ export function SandboxPage() {
                           ))}
                       </div>
                     )}
-                    {room.status === "GUESSING" && !isSipahi && <p className="text-center text-sm text-ink-soft">Sipahi is choosing…</p>}
+                    {room.status === "GUESSING" && !isSipahi && <p className="text-center text-sm text-ink-soft">Police is choosing…</p>}
                   </div>
                 )}
 

@@ -113,7 +113,7 @@ export function ResultsPage({ room, matchResult, myPlayerId, onRematch, onLeaveR
             <div className="panel p-5">
               <h3 className="text-2xl text-ink">Round by round</h3>
               <p className="text-sm text-ink-soft num">
-                The Sipahi caught the Chor {catches} of {matchResult.roundHistory.length} times.
+                The Police caught the Chor {catches} of {matchResult.roundHistory.length} times.
               </p>
               <ol className="mt-3 divide-y divide-line">
                 {matchResult.roundHistory.map((r) => (

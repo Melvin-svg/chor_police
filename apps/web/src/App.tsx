@@ -161,11 +161,11 @@ export function App() {
             type="button"
             onClick={handleCrownTap}
             className="flex items-center gap-2 rounded-lg text-left"
-            aria-label="Raja Rani Chor Sipahi"
+            aria-label="King Queen Chor Police"
           >
             <ChitMark />
             <span className="font-display text-xl leading-none text-ink">
-              Raja Rani <span className="text-madder">Chor</span> Sipahi
+              King Queen <span className="text-madder">Chor</span> Police
             </span>
             {secretUnlocked && (
               <span className="tag bg-haldi-tint text-haldi-deep">Backbench legend</span>

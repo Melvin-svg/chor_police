@@ -107,7 +107,7 @@ export function GamePage({
       : room.status === "GUESSING"
       ? isSipahi
         ? "Find the Chor"
-        : `${sipahiName} is the Sipahi`
+        : `${sipahiName} is the Police`
       : "The verdict";
 
   const verdict = (() => {
@@ -119,15 +119,15 @@ export function GamePage({
     if (roundResult.timedOut) {
       return {
         title: `Time ran out. ${chor} got away.`,
-        sub: steals ? `${sipahi} never pointed, so the Chor keeps the Sipahi's 500.` : `${sipahi} never pointed at anyone.`,
+        sub: steals ? `${sipahi} never pointed, so the Chor keeps the Police's 500.` : `${sipahi} never pointed at anyone.`,
       };
     }
     if (roundResult.isCorrect) {
-      return { title: `${sipahi} caught ${chor}!`, sub: `The Sipahi earns the +500 catch bonus. The Chor scores nothing.` };
+      return { title: `${sipahi} caught ${chor}!`, sub: `The Police earns the +500 catch bonus. The Chor scores nothing.` };
     }
     return {
       title: `${sipahi} pointed at ${accused}. ${chor} got away.`,
-      sub: steals ? "Chor steals rule: the Chor walks off with the Sipahi's 500." : "Classic rule: the Sipahi keeps 500, the Chor still gets 0.",
+      sub: steals ? "Chor steals rule: the Chor walks off with the Police's 500." : "Classic rule: the Police keeps 500, the Chor still gets 0.",
     };
   })();
 
@@ -219,7 +219,7 @@ export function GamePage({
                 {isSipahi ? (
                   <>
                     <p className="text-ink">
-                      <strong>You&apos;re the Sipahi.</strong> Everyone knows it. Tap the player you think is the Chor, then confirm.
+                      <strong>You&apos;re the Police.</strong> Everyone knows it. Tap the player you think is the Chor, then confirm.
                       Catch them for +500.
                     </p>
                     <button
@@ -247,7 +247,7 @@ export function GamePage({
                     </p>
                     {room.spyglassUsedInMatch && (
                       <p className="text-xs font-semibold text-indigo">
-                        The Sipahi has used this match&apos;s Royal Spyglass.
+                        The Police has used this match&apos;s Royal Spyglass.
                       </p>
                     )}
                     {onSendEmote && (

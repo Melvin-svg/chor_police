@@ -286,7 +286,7 @@ export class RoomService {
       throw new RoomError("INVALID_STATE", "Bots can only be added while waiting in the lobby");
     }
 
-    const botNames = ["Raja Bot", "Rani Bot", "Mantri Bot", "Sipahi Bot", "Darbar Bot"];
+    const botNames = ["King Bot", "Queen Bot", "Minister Bot", "Police Bot", "Court Bot"];
     const rules = getGameRules();
     const usedSeats = new Set(room.players.map((p) => p.seatNumber));
     const usedNames = new Set(room.players.map((p) => p.nickname));

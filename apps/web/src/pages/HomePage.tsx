@@ -123,9 +123,9 @@ export function HomePage({
   const roleNote: Record<Role, string> = {
     RAJA: "Top score every round, and nothing to do but look innocent.",
     RANI: "Second-highest chit. Keep a straight face.",
-    MANTRI: "Solid points. A calm Mantri is the Chor's best cover.",
+    MANTRI: "Solid points. A calm Minister is the Chor's best cover.",
     SIPAHI: `Reveals themselves and gets ${guessSeconds} seconds to point at the Chor (+${bonus} if right), plus one Royal Spyglass clue per match.`,
-    CHOR: "Zero points unless the Sipahi points at someone else.",
+    CHOR: "Zero points unless the Police points at someone else.",
   };
 
   return (
@@ -134,13 +134,13 @@ export function HomePage({
       <section className="grid items-center gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-10">
         <div className="order-1">
           <h1 className="text-[clamp(40px,7vw,64px)] text-ink">
-            Raja Rani
+            King Queen
             <br />
-            <span className="text-madder">Chor</span> Sipahi
+            <span className="text-madder">Chor</span> Police
           </h1>
           <p className="mt-3 max-w-[34em] text-[17px] text-ink-soft">
             The folded-chit game from every summer holiday, for five phones on one Wi-Fi. Draw a chit, keep a
-            straight face, and see if the Sipahi can find the Chor.
+            straight face, and see if the Police can find the Chor.
           </p>
 
           <form onSubmit={handleNicknameSubmit} className="mt-6 max-w-md">
@@ -225,7 +225,7 @@ export function HomePage({
 
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <fieldset>
-              <legend className="label">If the Sipahi points at the wrong person</legend>
+              <legend className="label">If the Police points at the wrong person</legend>
               <div className="mt-2 grid gap-2">
                 <button
                   type="button"
@@ -234,7 +234,7 @@ export function HomePage({
                   className="seg"
                 >
                   <span className="font-bold">Classic</span>
-                  <span className="text-sm opacity-80">Sipahi keeps 500, Chor gets 0</span>
+                  <span className="text-sm opacity-80">Police keeps 500, Chor gets 0</span>
                 </button>
                 <button
                   type="button"
@@ -243,7 +243,7 @@ export function HomePage({
                   className="seg"
                 >
                   <span className="font-bold">Chor steals</span>
-                  <span className="text-sm opacity-80">Chor takes the Sipahi's 500</span>
+                  <span className="text-sm opacity-80">Chor takes the Police&apos;s 500</span>
                 </button>
               </div>
             </fieldset>

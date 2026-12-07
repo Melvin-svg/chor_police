@@ -374,7 +374,7 @@ export class GameService {
       throw new RoomError("STALE_ROUND", "Expired round");
     }
     if (round.sipahiPlayerId !== playerId) {
-      throw new RoomError("FORBIDDEN", "Only the Sipahi can use the Royal Spyglass");
+      throw new RoomError("FORBIDDEN", "Only the Police can use the Royal Spyglass");
     }
     if (room.secretClueUsedInMatch) {
       throw new RoomError("CLUE_ALREADY_USED", "The Royal Spyglass can only be used once per match");
@@ -419,13 +419,13 @@ export class GameService {
       throw new RoomError("STALE_ROUND", "This guess is for an expired round");
     }
     if (round.sipahiPlayerId !== playerId) {
-      throw new RoomError("FORBIDDEN", "Only the Sipahi can submit a guess");
+      throw new RoomError("FORBIDDEN", "Only the Police can submit a guess");
     }
     if (round.guessSubmitted) {
       throw new RoomError("DUPLICATE_GUESS", "A guess has already been submitted for this round");
     }
     if (targetPlayerId === playerId) {
-      throw new RoomError("INVALID_TARGET", "Sipahi cannot guess themselves");
+      throw new RoomError("INVALID_TARGET", "Police cannot guess themselves");
     }
 
     const targetPlayer = room.players.find((p) => p.playerId === targetPlayerId);

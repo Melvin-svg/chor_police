@@ -175,7 +175,7 @@ export function computeMatchAwards(
   if (bestSipahi) {
     awards.push({
       id: "SHERLOCK_SIPAHI",
-      title: "Sherlock Sipahi",
+      title: "Sherlock Police",
       subtitle: "Sharpest detective in the royal court",
       playerId: bestSipahi[0],
       nickname: bestSipahi[1].nickname,
@@ -190,7 +190,7 @@ export function computeMatchAwards(
     awards.push({
       id: "MASTERMIND_CHOR",
       title: "Mastermind Chor",
-      subtitle: "Slipped past the Sipahi unnoticed",
+      subtitle: "Slipped past the Police unnoticed",
       playerId: bestChor[0],
       nickname: bestChor[1].nickname,
       metricLabel: `${bestChor[1].chorEscapes} escape${bestChor[1].chorEscapes > 1 ? "s" : ""}`,
@@ -204,7 +204,7 @@ export function computeMatchAwards(
     awards.push({
       id: "BORN_ROYALTY",
       title: "Born Royalty",
-      subtitle: "Favored by Raja & Rani chits",
+      subtitle: "Favored by King & Queen chits",
       playerId: mostRoyal[0],
       nickname: mostRoyal[1].nickname,
       metricLabel: `${mostRoyal[1].royalDraws} royal draw${mostRoyal[1].royalDraws > 1 ? "s" : ""}`,
