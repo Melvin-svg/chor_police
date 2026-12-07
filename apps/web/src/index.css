@@ -1,0 +1,297 @@
+@import "tailwindcss";
+
+/* VOICE   occasion: a party game, warm and a little cheeky
+   IDEA    the real thing: hand-written notebook chits tossed on a block-printed cotton durrie
+   PICTURE the round durrie with five seats; the ruled paper chit you draw
+   COLOUR  unbleached cotton ground, ink brown-black, madder red leads, indigo supports, turmeric marks what matters
+   TYPE    Rozha One display + Mukta text + Kalam for anything hand-written on a chit
+   LAYOUT  laptop: picture beside the controls it belongs to; phone: title, picture, controls, stacked */
+
+@theme {
+  --font-display: "Rozha One", Georgia, serif;
+  --font-sans: "Mukta", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-hand: "Kalam", "Comic Sans MS", cursive;
+
+  --color-cotton: #f4ead7;
+  --color-cotton-deep: #e9dbc0;
+  --color-paper: #fffdf7;
+  --color-ink: #2b1d16;
+  --color-ink-soft: #66544a;
+  --color-line: rgb(43 29 22 / 0.16);
+  --color-madder: #b3352b;
+  --color-madder-deep: #8e271f;
+  --color-madder-tint: #f6dcd5;
+  --color-indigo: #24357a;
+  --color-indigo-deep: #182459;
+  --color-indigo-tint: #dfe3f2;
+  --color-haldi: #e2a325;
+  --color-haldi-deep: #8a5d07;
+  --color-haldi-tint: #f8e7bd;
+  --color-leaf: #2f7a4b;
+  --color-leaf-tint: #d9ecdd;
+  --color-rose: #c4426a;
+  --color-rose-tint: #f6dbe3;
+  --color-rule: #c9d6ec;
+}
+
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    overflow-x: clip;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--color-ink);
+    background-color: var(--color-cotton);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='%23b3352b' fill-opacity='.075'%3E%3Ccircle cx='28' cy='28' r='2.6'/%3E%3Cellipse cx='28' cy='20.5' rx='2.4' ry='4.6'/%3E%3Cellipse cx='28' cy='35.5' rx='2.4' ry='4.6'/%3E%3Cellipse cx='20.5' cy='28' rx='4.6' ry='2.4'/%3E%3Cellipse cx='35.5' cy='28' rx='4.6' ry='2.4'/%3E%3Ccircle cx='0' cy='0' r='1.8'/%3E%3Ccircle cx='56' cy='0' r='1.8'/%3E%3Ccircle cx='0' cy='56' r='1.8'/%3E%3Ccircle cx='56' cy='56' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+    -webkit-font-smoothing: antialiased;
+  }
+
+  *,
+  *::before,
+  *::after {
+    min-width: 0;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: var(--color-haldi-tint);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-indigo);
+    outline-offset: 2px;
+  }
+
+  img {
+    max-width: 100%;
+  }
+}
+
+@layer components {
+  /* Block-printed border strip, like the edge of a durrie */
+  .print-band {
+    height: 14px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14' viewBox='0 0 24 14'%3E%3Crect width='24' height='14' fill='%2324357a'/%3E%3Cpath d='M0 14 L12 3 L24 14Z' fill='%23b3352b'/%3E%3Ccircle cx='12' cy='10.2' r='1.7' fill='%23e2a325'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+  }
+
+  .panel {
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+  }
+
+  .label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+  }
+
+  .field {
+    width: 100%;
+    min-height: 48px;
+    border-radius: 12px;
+    border: 1.5px solid rgb(43 29 22 / 0.28);
+    background: var(--color-paper);
+    padding: 10px 14px;
+    font-size: 16px;
+    color: var(--color-ink);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .field::placeholder {
+    color: rgb(102 84 74 / 0.6);
+  }
+
+  .field:focus {
+    outline: none;
+    border-color: var(--color-indigo);
+    box-shadow: 0 0 0 3px rgb(36 53 122 / 0.18);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 18px;
+    border-radius: 12px;
+    border: 1.5px solid transparent;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.42;
+  }
+
+  .btn-sm {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 14px;
+    border-radius: 10px;
+  }
+
+  .btn-primary {
+    background: var(--color-madder);
+    color: var(--color-paper);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-madder-deep);
+  }
+
+  .btn-indigo {
+    background: var(--color-indigo);
+    color: var(--color-paper);
+  }
+
+  .btn-indigo:hover:not(:disabled) {
+    background: var(--color-indigo-deep);
+  }
+
+  .btn-haldi {
+    background: var(--color-haldi);
+    color: var(--color-ink);
+  }
+
+  .btn-haldi:hover:not(:disabled) {
+    background: #cf9218;
+  }
+
+  .btn-leaf {
+    background: var(--color-leaf);
+    color: var(--color-paper);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: rgb(43 29 22 / 0.24);
+    color: var(--color-ink);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: rgb(43 29 22 / 0.06);
+  }
+
+  /* Segmented choice (house rules etc.) */
+  .seg {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    border: 1.5px solid rgb(43 29 22 / 0.2);
+    background: var(--color-paper);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .seg:hover {
+    border-color: rgb(43 29 22 / 0.42);
+  }
+
+  .seg[aria-pressed="true"] {
+    background: var(--color-indigo);
+    border-color: var(--color-indigo);
+    color: var(--color-paper);
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  /* Ruled notebook paper, with the red margin line */
+  .chit-paper {
+    background-color: var(--color-paper);
+    background-image:
+      linear-gradient(90deg, transparent 26px, rgb(179 53 43 / 0.5) 26px, rgb(179 53 43 / 0.5) 27.5px, transparent 27.5px),
+      repeating-linear-gradient(180deg, transparent 0 27px, var(--color-rule) 27px 28px);
+    background-position: 0 10px;
+    box-shadow:
+      0 1px 0 rgb(43 29 22 / 0.12),
+      0 14px 24px -14px rgb(43 29 22 / 0.45);
+  }
+
+  /* A chit folded in half, crease across the diagonal */
+  .chit-folded {
+    background: linear-gradient(135deg, #fffdf7 0 47%, #e6dcc7 49.5%, #f3ecdc 52%, #fbf7ec 100%);
+    border: 1px solid rgb(43 29 22 / 0.14);
+    box-shadow:
+      0 1px 0 rgb(43 29 22 / 0.14),
+      0 8px 14px -8px rgb(43 29 22 / 0.5);
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes diyaFlicker {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  42% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.diya-flicker {
+  animation: diyaFlicker 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diya-flicker {
+    animation: none !important;
+  }
+}
