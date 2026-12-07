@@ -319,7 +319,7 @@ export class GameService {
                 ? "INNOCENT"
                 : "SWEATING"
               : (["INNOCENT", "POINTING", "SMIRKING"] as const)[crypto.randomInt(0, 3)];
-            this.sendEmote(bot.playerId, emote, round.roundId);
+            this.sendEmoteInRoom(room, bot.playerId, emote, round.roundId);
           } catch (err) {
             logger.error("timer.bot_emote_failed", {
               roomId: room.roomId,
@@ -335,51 +335,64 @@ export class GameService {
     const sipahi = room.players.find((p) => p.playerId === round.sipahiPlayerId);
     if (sipahi?.isBot) {
       const thinkMs = Math.min(2400, Math.max(600, Math.floor(guessMs / 3)));
-      room.botActionTimer = setTimeout(() => {
-        room.botActionTimer = undefined;
-        if (
-          room.status !== "GUESSING" ||
-          room.currentRound?.roundId !== round.roundId ||
-          room.currentRound.guessSubmitted
-        ) {
-          return;
-        }
-
-        try {
-          // Bot Sipahi may use the match's 1x Royal Spyglass power-up
-          if (!room.secretClueUsedInMatch && crypto.randomInt(0, 100) < 50) {
-            try {
-              this.requestSecretClue(sipahi.playerId, round.roundId);
-            } catch {
-              // Ignore if unavailable
-            }
-          }
-
-          const clearedId = round.spyglassClearedPlayerId;
-          const candidates = room.players.filter(
-            (p) => p.playerId !== sipahi.playerId && p.playerId !== clearedId
-          );
-          if (candidates.length === 0) return;
-
-          // Weight guesses toward nervous/suspicious tells ("SWEATING" = 3, "SMIRKING" = 2, others = 1)
-          const weightedPool: string[] = [];
-          for (const c of candidates) {
-            const tell = round.recentEmotes.find((e) => e.playerId === c.playerId)?.emote;
-            const weight = tell === "SWEATING" ? 3 : tell === "SMIRKING" ? 2 : 1;
-            for (let w = 0; w < weight; w++) {
-              weightedPool.push(c.playerId);
-            }
-          }
-          const pick = weightedPool[crypto.randomInt(0, weightedPool.length)];
-          this.submitGuess(sipahi.playerId, pick, round.roundId);
-        } catch (err) {
-          logger.error("timer.bot_guess_failed", {
-            roomId: room.roomId,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }, thinkMs);
+      this.scheduleBotSipahiGuess(room, round.roundId, sipahi.playerId, thinkMs);
     }
+  }
+
+  private scheduleBotSipahiGuess(
+    room: InternalRoomState,
+    roundId: string,
+    sipahiPlayerId: string,
+    delayMs: number
+  ): void {
+    if (room.botActionTimer) {
+      clearTimeout(room.botActionTimer);
+    }
+    room.botActionTimer = setTimeout(() => {
+      room.botActionTimer = undefined;
+      if (
+        room.status !== "GUESSING" ||
+        room.currentRound?.roundId !== roundId ||
+        room.currentRound.guessSubmitted
+      ) {
+        return;
+      }
+
+      try {
+        // Bot Sipahi may use the match's 1x Royal Spyglass power-up
+        if (!room.secretClueUsedInMatch && crypto.randomInt(0, 100) < 50) {
+          try {
+            this.requestSecretClueInRoom(room, sipahiPlayerId, roundId);
+          } catch {
+            // Ignore if unavailable
+          }
+        }
+
+        const round = room.currentRound;
+        const clearedId = round.spyglassClearedPlayerId;
+        const candidates = room.players.filter(
+          (p) => p.playerId !== sipahiPlayerId && p.playerId !== clearedId
+        );
+        if (candidates.length === 0) return;
+
+        // Weight guesses toward nervous/suspicious tells ("SWEATING" = 3, "SMIRKING" = 2, others = 1)
+        const weightedPool: string[] = [];
+        for (const c of candidates) {
+          const tell = round.recentEmotes.find((e) => e.playerId === c.playerId)?.emote;
+          const weight = tell === "SWEATING" ? 3 : tell === "SMIRKING" ? 2 : 1;
+          for (let w = 0; w < weight; w++) {
+            weightedPool.push(c.playerId);
+          }
+        }
+        const pick = weightedPool[crypto.randomInt(0, weightedPool.length)];
+        this.submitGuessInRoom(room, sipahiPlayerId, pick, roundId);
+      } catch (err) {
+        logger.error("timer.bot_guess_failed", {
+          roomId: room.roomId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }, delayMs);
   }
 
   sendEmote(playerId: string, emote: EmoteType, roundId?: string): InternalRoomState {
@@ -387,6 +400,15 @@ export class GameService {
     if (!room) {
       throw new RoomError("NOT_IN_ROOM", "You are not currently in a room");
     }
+    return this.sendEmoteInRoom(room, playerId, emote, roundId);
+  }
+
+  private sendEmoteInRoom(
+    room: InternalRoomState,
+    playerId: string,
+    emote: EmoteType,
+    roundId?: string
+  ): InternalRoomState {
     if (room.status !== "GUESSING" || !room.currentRound) {
       throw new RoomError("INVALID_STATE", "Table tells can only be sent during investigation");
     }
@@ -408,6 +430,14 @@ export class GameService {
     if (!room) {
       throw new RoomError("NOT_IN_ROOM", "You are not currently in a room");
     }
+    return this.requestSecretClueInRoom(room, playerId, roundId);
+  }
+
+  private requestSecretClueInRoom(
+    room: InternalRoomState,
+    playerId: string,
+    roundId?: string
+  ): SecretCluePayload {
     if (room.status !== "GUESSING" || !room.currentRound) {
       throw new RoomError("INVALID_STATE", "The Royal Spyglass only opens during investigation");
     }
@@ -452,6 +482,15 @@ export class GameService {
     if (!room) {
       throw new RoomError("NOT_IN_ROOM", "You are not currently in a room");
     }
+    return this.submitGuessInRoom(room, playerId, targetPlayerId, roundId);
+  }
+
+  private submitGuessInRoom(
+    room: InternalRoomState,
+    playerId: string,
+    targetPlayerId: string,
+    roundId?: string
+  ): RoundResultPayload {
     if (room.status !== "GUESSING" || !room.currentRound) {
       throw new RoomError("INVALID_STATE", "Guesses can only be submitted during the guessing phase");
     }
@@ -689,7 +728,40 @@ export class GameService {
     }
   }
 
+  handlePlayerLeftMidRound(room: InternalRoomState, playerId: string): void {
+    if (room.status === "CLOSED") return;
+    if (room.players.every((p) => !p.connected || p.isBot)) {
+      this.roomService.closeRoom(room.roomId, "all_players_left");
+      return;
+    }
+
+    const round = room.currentRound;
+    if (room.status === "ROLE_REVEAL" && round && !(playerId in round.roleAssignment)) {
+      const freeIdx = round.chitPickByIndex.findIndex((owner) => owner === null);
+      if (freeIdx !== -1) {
+        this.assignChitToPlayer(room, playerId, freeIdx);
+      }
+    } else if (
+      room.status === "GUESSING" &&
+      round &&
+      round.sipahiPlayerId === playerId &&
+      !round.guessSubmitted
+    ) {
+      this.scheduleBotSipahiGuess(room, round.roundId, playerId, 600);
+    } else if (room.status === "ROUND_RESULT") {
+      const connected = room.players.filter((p) => p.connected);
+      if (connected.length > 0 && connected.every((p) => p.readyForNextRound)) {
+        this.advanceAfterRoundResult(room);
+        return;
+      }
+    }
+
+    this.broadcastState(room);
+  }
+
   handleDisconnectGraceExpired(room: InternalRoomState, playerId: string): void {
+    if (room.status === "CLOSED") return;
+
     logger.warn("room.disconnect_grace_expired", {
       roomId: room.roomId,
       playerId,
@@ -698,9 +770,15 @@ export class GameService {
 
     if (room.status === "WAITING" || room.status === "MATCH_RESULT" || room.status === "COUNTDOWN") {
       const result = this.roomService.leaveRoom(playerId);
-      if (result && result.removed && result.room.status !== "CLOSED") {
+      if (result && result.removed && !result.closed && result.room.status !== "CLOSED") {
         this.broadcastState(result.room);
       }
+      return;
+    }
+
+    // If no connected human players remain (even if AI bots remain), close the room cleanly first
+    if (room.players.every((p) => !p.connected || p.isBot)) {
+      this.roomService.closeRoom(room.roomId, "all_players_disconnected");
       return;
     }
 
@@ -710,9 +788,11 @@ export class GameService {
       return;
     }
 
-    // If no connected human players remain (even if AI bots remain), close the room cleanly
-    if (room.players.every((p) => !p.connected || p.isBot)) {
-      this.roomService.closeRoom(room.roomId, "all_players_disconnected");
+    if (room.status === "ROUND_RESULT") {
+      const connected = room.players.filter((p) => p.connected);
+      if (connected.length > 0 && connected.every((p) => p.readyForNextRound)) {
+        this.advanceAfterRoundResult(room);
+      }
     }
   }
 

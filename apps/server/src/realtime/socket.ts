@@ -158,14 +158,21 @@ export function attachSocketHandlers(deps: {
   io.on("connection", (socket) => {
     // Rejoin socket room automatically if authenticated and already in a room
     if (socket.data.playerId) {
-      const room = roomService.markSocketConnected(
-        socket.data.playerId,
-        socket.id,
-        socket.data.nickname
-      );
-      if (room) {
-        void socket.join(room.roomId);
-        gameService.resyncPlayer(socket.data.playerId, socket.id);
+      try {
+        const room = roomService.markSocketConnected(
+          socket.data.playerId,
+          socket.id,
+          socket.data.nickname
+        );
+        if (room) {
+          void socket.join(room.roomId);
+          gameService.resyncPlayer(socket.data.playerId, socket.id);
+        }
+      } catch (err) {
+        logger.error("socket.connection_resync_error", {
+          playerId: socket.data.playerId,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
 
@@ -316,21 +323,29 @@ export function attachSocketHandlers(deps: {
       }
     });
 
-    socket.on(SOCKET_EVENTS.CLIENT.ROOM_LEAVE, () => {
+    socket.on(SOCKET_EVENTS.CLIENT.ROOM_LEAVE, async () => {
       const auth = requireAuth(socket);
       if (!auth) return;
 
-      const result = roomService.leaveRoom(auth.playerId);
-      if (!result) return;
-      void socket.leave(result.room.roomId);
+      try {
+        const result = roomService.leaveRoom(auth.playerId);
+        if (!result) return;
+        await socket.leave(result.room.roomId);
 
-      if (result.removed) {
-        io.to(result.room.roomId).emit(SOCKET_EVENTS.SERVER.PLAYER_LEFT, {
-          playerId: auth.playerId,
-        });
-      }
-      if (!result.closed && result.room.status !== "CLOSED") {
-        gameService.broadcastState(result.room);
+        if (result.removed) {
+          io.to(result.room.roomId).emit(SOCKET_EVENTS.SERVER.PLAYER_LEFT, {
+            playerId: auth.playerId,
+          });
+        }
+        if (result.convertedToBot && !result.closed) {
+          gameService.handlePlayerLeftMidRound(result.room, auth.playerId);
+          return;
+        }
+        if (!result.closed && result.room.status !== "CLOSED") {
+          gameService.broadcastState(result.room);
+        }
+      } catch (err) {
+        handleActionError(socket, err);
       }
     });
 
@@ -553,12 +568,19 @@ export function attachSocketHandlers(deps: {
       const playerId = socket.data.playerId;
       if (!playerId) return;
 
-      matchmakingService.handleDisconnect(playerId);
-      const room = roomService.markSocketDisconnected(playerId, socket.id, (r, pid) => {
-        gameService.handleDisconnectGraceExpired(r, pid);
-      });
-      if (room && room.status !== "CLOSED") {
-        gameService.broadcastState(room);
+      try {
+        matchmakingService.handleDisconnect(playerId);
+        const room = roomService.markSocketDisconnected(playerId, socket.id, (r, pid) => {
+          gameService.handleDisconnectGraceExpired(r, pid);
+        });
+        if (room && room.status !== "CLOSED") {
+          gameService.broadcastState(room);
+        }
+      } catch (err) {
+        logger.error("socket.disconnect_error", {
+          playerId,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     });
   });

@@ -178,13 +178,14 @@ export function SandboxPage() {
     sentReadyIdsRef.current.clear();
     setPendingAutoJoinCode(null);
 
-    if (slot0.state.room) {
+    const hostRoomId = slot0.state.room?.roomId;
+    if (hostRoomId) {
       // Host closes the room atomically so all 5 seats are freed on the server regardless of phase
       slot0.actions.closeRoom();
     }
     slots.forEach((s) => {
       s.actions.clearError();
-      if (s.state.room && s.state.room.roomId !== slot0.state.room?.roomId) {
+      if (s.state.room && s.state.room.roomId !== hostRoomId) {
         s.actions.leaveRoom();
       }
     });

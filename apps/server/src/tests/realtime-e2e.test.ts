@@ -639,4 +639,119 @@ describe("5-client realtime game flow & security", () => {
         originalGrace;
     }
   });
+
+  it("frees a player who leaves mid-round without crashing or locking them out, and closes bot rooms when Sipahi grace-expires", async () => {
+    (GAME_RULES.round as { lobbyCountdownSeconds: number }).lobbyCountdownSeconds = 0.05;
+    (GAME_RULES.round as { roleRevealSeconds: number }).roleRevealSeconds = 0.05;
+    (GAME_RULES.round as { guessDurationSeconds: number }).guessDurationSeconds = 5;
+    (GAME_RULES.round as { disconnectGraceSeconds: number }).disconnectGraceSeconds = 0.05;
+
+    try {
+      const { app, baseUrl } = await startTestServer();
+      const players = await Promise.all([
+        connectPlayer(baseUrl, "Mid1"),
+        connectPlayer(baseUrl, "Mid2"),
+        connectPlayer(baseUrl, "Mid3"),
+        connectPlayer(baseUrl, "Mid4"),
+        connectPlayer(baseUrl, "Mid5"),
+      ]);
+      clients.push(...players.map((p) => p.socket));
+
+      const createdPromise = waitForEvent<PublicRoomState>(
+        players[0].socket,
+        SOCKET_EVENTS.SERVER.ROOM_STATE
+      );
+      players[0].socket.emit(SOCKET_EVENTS.CLIENT.ROOM_CREATE, {});
+      const created = await createdPromise;
+
+      for (const p of players.slice(1)) {
+        const joined = waitForEvent<PublicRoomState>(p.socket, SOCKET_EVENTS.SERVER.ROOM_STATE);
+        p.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_JOIN, { roomCode: created.roomCode! });
+        await joined;
+      }
+
+      for (const p of players) {
+        p.socket.emit(SOCKET_EVENTS.CLIENT.LOBBY_READY, { ready: true });
+      }
+      await new Promise((r) => setTimeout(r, 40));
+
+      const guessingStatePromise = new Promise<PublicRoomState>((resolve) => {
+        const handler = (s: PublicRoomState) => {
+          if (s.status === "GUESSING") {
+            players[0].socket.off(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+            resolve(s);
+          }
+        };
+        players[0].socket.on(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+      });
+
+      players[0].socket.emit(SOCKET_EVENTS.CLIENT.ROOM_START, {});
+      const guessingState = await guessingStatePromise;
+
+      // Pick the current Police (Sipahi) and have them leave mid-round
+      const sipahiId = guessingState.publicReveals.find((r) => r.role === "SIPAHI")!.playerId;
+      const leaver = players.find((p) => p.playerId === sipahiId)!;
+      const stayer = players.find((p) => p.playerId !== sipahiId)!;
+
+      const roundFinishedByBotPromise = waitForEvent<RoundResultPayload>(
+        stayer.socket,
+        SOCKET_EVENTS.SERVER.ROUND_RESULT
+      );
+
+      leaver.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_LEAVE, {});
+      await new Promise((r) => setTimeout(r, 30));
+
+      // Leaver can immediately create a fresh room without ALREADY_IN_ROOM
+      const freshRoomPromise = waitForEvent<PublicRoomState>(
+        leaver.socket,
+        SOCKET_EVENTS.SERVER.ROOM_STATE
+      );
+      leaver.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_CREATE, {});
+      const freshRoom = await freshRoomPromise;
+      expect(freshRoom.roomId).not.toBe(created.roomId);
+
+      // Stand-in bot for the departed Police completes the guess smoothly for the remaining 4 players
+      const roundResult = await roundFinishedByBotPromise;
+      expect(roundResult.roundNumber).toBe(1);
+
+      // Solo human + 4 bots: even if grace expires during GUESSING while human is Police, room closes cleanly
+      const solo = await connectPlayer(baseUrl, "SoloSipahi");
+      clients.push(solo.socket);
+
+      const filledPromise = new Promise<PublicRoomState>((resolve) => {
+        const handler = (s: PublicRoomState) => {
+          if (s.players.length === 5) {
+            solo.socket.off(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+            resolve(s);
+          }
+        };
+        solo.socket.on(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+      });
+
+      const soloGuessingPromise = new Promise<PublicRoomState>((resolve) => {
+        const handler = (s: PublicRoomState) => {
+          if (s.status === "GUESSING") {
+            solo.socket.off(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+            resolve(s);
+          }
+        };
+        solo.socket.on(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+      });
+
+      solo.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_CREATE, {});
+      await new Promise((r) => setTimeout(r, 30));
+      solo.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_FILL_BOTS, {});
+      const soloFilled = await filledPromise;
+      solo.socket.emit(SOCKET_EVENTS.CLIENT.LOBBY_READY, { ready: true });
+      await new Promise((r) => setTimeout(r, 30));
+      solo.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_START, {});
+      await soloGuessingPromise;
+
+      solo.socket.disconnect();
+      await new Promise((r) => setTimeout(r, 150));
+      expect(app.roomService.getRoomById(soloFilled.roomId)).toBeNull();
+    } finally {
+      (GAME_RULES.round as { disconnectGraceSeconds: number }).disconnectGraceSeconds = 30;
+    }
+  });
 });

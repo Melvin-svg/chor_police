@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ROLE_METADATA,
@@ -105,15 +105,22 @@ export function CourtTable({
 }: CourtTableProps) {
   const [armedTargetId, setArmedTargetId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (status !== "GUESSING" || !isSipahi) {
+      setArmedTargetId(null);
+    }
+  }, [status, isSipahi]);
+
   const canAccuseAny = status === "GUESSING" && isSipahi;
   const armedPlayer = canAccuseAny ? players.find((p) => p.playerId === armedTargetId) : undefined;
 
   // Seat order around the rug, rotated so this player always sits at the bottom
   const seated = useMemo(() => {
     const ordered = [...players].sort((a, b) => a.seatNumber - b.seatNumber);
+    const total = Math.max(1, ordered.length);
     const myIdx = Math.max(0, ordered.findIndex((p) => p.playerId === myPlayerId));
     return ordered.map((player, i) => {
-      const angle = Math.PI / 2 + ((i - myIdx) * 2 * Math.PI) / 5;
+      const angle = Math.PI / 2 + ((i - myIdx) * 2 * Math.PI) / total;
       return { player, cos: Math.cos(angle), sin: Math.sin(angle) };
     });
   }, [players, myPlayerId]);

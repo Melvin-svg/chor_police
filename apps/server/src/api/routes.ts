@@ -86,7 +86,7 @@ export function createApiRouter(deps: {
       const room = roomService.createRoom({
         visibility: "PRIVATE",
         host: { playerId: session.playerId, nickname: session.nickname },
-        maxRounds: parsed.data.maxRounds,
+        houseRules: parsed.data,
       });
 
       res.status(201).json({

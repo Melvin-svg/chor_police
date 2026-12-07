@@ -158,8 +158,8 @@ export class RoomService {
       throw new RoomError("ROOM_CLOSED", "This room is no longer active");
     }
 
-    // Allow reconnect if player already belongs to this room
-    const existing = room.players.find((p) => p.playerId === player.playerId);
+    // Allow reconnect if active human player already belongs to this room
+    const existing = room.players.find((p) => p.playerId === player.playerId && !p.isBot);
     if (existing) {
       existing.socketId = player.socketId ?? existing.socketId;
       existing.connected = true;
@@ -203,7 +203,12 @@ export class RoomService {
     return room;
   }
 
-  leaveRoom(playerId: string): { room: InternalRoomState; removed: boolean; closed: boolean } | null {
+  leaveRoom(playerId: string): {
+    room: InternalRoomState;
+    removed: boolean;
+    closed: boolean;
+    convertedToBot?: boolean;
+  } | null {
     const roomId = this.roomIdByPlayerId.get(playerId);
     if (!roomId) return null;
     const room = this.roomsById.get(roomId);
@@ -222,16 +227,38 @@ export class RoomService {
 
     const isLobbyPhase = room.status === "WAITING" || room.status === "COUNTDOWN" || room.status === "MATCH_RESULT";
     if (!isLobbyPhase) {
-      // Mid-round: mark disconnected rather than silently shrinking player count
+      // Mid-round: release this user's playerId so they can join another room immediately,
+      // and convert their seat into a stand-in bot so the 5-seat round stays valid for others.
       const player = room.players[idx];
-      player.connected = false;
+      this.roomIdByPlayerId.delete(playerId);
       player.socketId = undefined;
-      player.disconnectedAt = Date.now();
-      if (room.players.every((p) => !p.connected || p.isBot)) {
+      player.disconnectedAt = undefined;
+      player.isBot = true;
+      player.connected = true;
+      player.ready = true;
+      player.readyForNextRound = true;
+
+      const remainingHumans = room.players.filter((p) => !p.isBot && p.connected);
+      if (remainingHumans.length === 0) {
         this.closeRoom(room.roomId, "all_players_left");
-        return { room, removed: true, closed: true };
+        return { room, removed: true, closed: true, convertedToBot: false };
       }
-      return { room, removed: false, closed: false };
+
+      if (room.hostPlayerId === playerId) {
+        const nextHost =
+          remainingHumans[0] ??
+          room.players.find((p) => !p.isBot) ??
+          room.players[0];
+        if (nextHost) {
+          room.hostPlayerId = nextHost.playerId;
+          logger.info("room.host_transferred", {
+            roomId: room.roomId,
+            newHostPlayerId: room.hostPlayerId,
+          });
+        }
+      }
+
+      return { room, removed: false, closed: false, convertedToBot: true };
     }
 
     room.players.splice(idx, 1);
@@ -248,12 +275,8 @@ export class RoomService {
     }
 
     if (room.players.filter((p) => !p.isBot).length === 0) {
-      for (const remaining of room.players) {
-        this.roomIdByPlayerId.delete(remaining.playerId);
-      }
-      room.players = [];
-      this.scheduleEmptyRoomCleanup(room);
-      return { room, removed: true, closed: false };
+      this.closeRoom(room.roomId, "all_humans_left");
+      return { room, removed: true, closed: true };
     }
 
     if (room.hostPlayerId === playerId) {
@@ -407,11 +430,19 @@ export class RoomService {
     this.clearDisconnectTimer(playerId);
     const timer = setTimeout(() => {
       this.disconnectTimers.delete(playerId);
-      const currentRoom = this.getRoomForPlayer(playerId);
-      if (!currentRoom) return;
-      const currentPlayer = currentRoom.players.find((p) => p.playerId === playerId);
-      if (currentPlayer && !currentPlayer.connected) {
-        onGraceExpired(currentRoom, playerId);
+      try {
+        const currentRoom = this.getRoomForPlayer(playerId);
+        if (!currentRoom) return;
+        const currentPlayer = currentRoom.players.find((p) => p.playerId === playerId);
+        if (currentPlayer && !currentPlayer.connected) {
+          onGraceExpired(currentRoom, playerId);
+        }
+      } catch (err) {
+        logger.error("timer.disconnect_grace_failed", {
+          roomId: room.roomId,
+          playerId,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }, graceMs);
     this.disconnectTimers.set(playerId, timer);
@@ -449,7 +480,9 @@ export class RoomService {
     }
     for (const p of room.players) {
       this.clearDisconnectTimer(p.playerId);
-      this.roomIdByPlayerId.delete(p.playerId);
+      if (this.roomIdByPlayerId.get(p.playerId) === roomId) {
+        this.roomIdByPlayerId.delete(p.playerId);
+      }
     }
 
     this.roomsById.delete(roomId);
@@ -499,8 +532,15 @@ export class RoomService {
   private scheduleEmptyRoomCleanup(room: InternalRoomState): void {
     this.clearEmptyCleanupTimer(room);
     room.emptyCleanupTimer = setTimeout(() => {
-      if (room.players.length === 0) {
-        this.closeRoom(room.roomId, "empty_expiry");
+      try {
+        if (room.players.length === 0) {
+          this.closeRoom(room.roomId, "empty_expiry");
+        }
+      } catch (err) {
+        logger.error("timer.empty_cleanup_failed", {
+          roomId: room.roomId,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }, EMPTY_ROOM_EXPIRY_MS);
   }

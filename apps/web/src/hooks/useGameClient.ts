@@ -112,7 +112,7 @@ export function useGameClient(options: UseGameClientOptions = {}) {
             isNewWaiting || roundChanged || room.status === "ROUND_RESULT"
               ? null
               : prev.secretClue,
-          roundResult: room.lastRoundResult ?? (isNewWaiting ? null : prev.roundResult),
+          roundResult: room.lastRoundResult ?? (isNewWaiting || roundChanged ? null : prev.roundResult),
           matchResult: room.matchResult ?? (isNewWaiting ? null : prev.matchResult),
         };
       });
