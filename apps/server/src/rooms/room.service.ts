@@ -227,6 +227,10 @@ export class RoomService {
       player.connected = false;
       player.socketId = undefined;
       player.disconnectedAt = Date.now();
+      if (room.players.every((p) => !p.connected || p.isBot)) {
+        this.closeRoom(room.roomId, "all_players_left");
+        return { room, removed: true, closed: true };
+      }
       return { room, removed: false, closed: false };
     }
 
@@ -427,6 +431,10 @@ export class RoomService {
     if (room.botActionTimer) {
       clearTimeout(room.botActionTimer);
       room.botActionTimer = undefined;
+    }
+    if (room.botEmoteTimers) {
+      for (const t of room.botEmoteTimers) clearTimeout(t);
+      room.botEmoteTimers = undefined;
     }
     this.clearEmptyCleanupTimer(room);
 

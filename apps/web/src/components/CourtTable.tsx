@@ -3,15 +3,24 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ROLE_METADATA,
   type ChitSlotPublic,
+  type EmoteType,
   type PublicPlayer,
   type PublicRevealEntry,
   type RoomStatus,
   type RoundResultPayload,
+  type SeatEmote,
   type SecretCluePayload,
 } from "@rrcs/shared";
 import { Bot, Check, Crown, Crosshair, WifiOff, X } from "lucide-react";
 import { RolePortrait } from "./RolePortrait";
 import { ROLE_TONES, formatPoints, initials, seatFill } from "../lib/theme";
+
+const EMOTE_LABELS: Record<EmoteType, string> = {
+  SWEATING: "Sweating",
+  INNOCENT: "Not me!",
+  POINTING: "Suspects...",
+  SMIRKING: "Smirking",
+};
 
 interface CourtTableProps {
   players: PublicPlayer[];
@@ -21,12 +30,11 @@ interface CourtTableProps {
   chits: ChitSlotPublic[];
   hasPickedChit: boolean;
   publicReveals: PublicRevealEntry[];
-  ambientFlickerSeat?: number;
+  recentEmotes?: SeatEmote[];
   secretClue?: SecretCluePayload | null;
   roundResult?: RoundResultPayload | null;
   onPickChit: (chitIndex: number) => void;
   onAccusePlayer: (targetPlayerId: string) => void;
-  onRequestSecretClue: () => void;
 }
 
 /** The round block-printed durrie everyone sits around, drawn once. */
@@ -67,10 +75,15 @@ function Durrie() {
   );
 }
 
-function Diya({ flicker }: { flicker: boolean }) {
+function Diya({ delaySec }: { delaySec: number }) {
   return (
     <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true">
-      <path d="M10 2 C13 6 13 9 10 11 C7 9 7 6 10 2 Z" fill="#e2a325" className={flicker ? "diya-flicker" : ""} style={{ transformOrigin: "10px 11px", opacity: flicker ? 1 : 0.55 }} />
+      <path
+        d="M10 2 C13 6 13 9 10 11 C7 9 7 6 10 2 Z"
+        fill="#e2a325"
+        className="diya-flicker"
+        style={{ transformOrigin: "10px 11px", animationDelay: `${delaySec}s` }}
+      />
       <path d="M3 12 H17 C16 16 13 18 10 18 C7 18 4 16 3 12 Z" fill="#b3352b" stroke="#2b1d16" strokeWidth="1" />
     </svg>
   );
@@ -84,15 +97,13 @@ export function CourtTable({
   chits,
   hasPickedChit,
   publicReveals,
-  ambientFlickerSeat,
+  recentEmotes = [],
   secretClue,
   roundResult,
   onPickChit,
   onAccusePlayer,
-  onRequestSecretClue,
 }: CourtTableProps) {
   const [armedTargetId, setArmedTargetId] = useState<string | null>(null);
-  const [medallionTaps, setMedallionTaps] = useState(0);
 
   const canAccuseAny = status === "GUESSING" && isSipahi;
   const armedPlayer = canAccuseAny ? players.find((p) => p.playerId === armedTargetId) : undefined;
@@ -106,17 +117,6 @@ export function CourtTable({
       return { player, cos: Math.cos(angle), sin: Math.sin(angle) };
     });
   }, [players, myPlayerId]);
-
-  const handleMedallionTap = () => {
-    if (status !== "GUESSING" || !isSipahi || secretClue) return;
-    const next = medallionTaps + 1;
-    if (next >= 3) {
-      setMedallionTaps(0);
-      onRequestSecretClue();
-    } else {
-      setMedallionTaps(next);
-    }
-  };
 
   const sipahiId = publicReveals.find((r) => r.role === "SIPAHI")?.playerId;
   const sipahiName = players.find((p) => p.playerId === sipahiId)?.nickname ?? "The Sipahi";
@@ -172,7 +172,7 @@ export function CourtTable({
 
     if (status === "GUESSING") {
       return (
-        <div onClick={handleMedallionTap} className="select-none">
+        <div className="select-none">
           <p className="font-hand text-[clamp(17px,3.4vw,24px)] font-bold leading-tight text-leaf">
             {isSipahi ? "Find the Chor" : `${sipahiName} is looking`}
           </p>
@@ -220,6 +220,7 @@ export function CourtTable({
           const selectable = canAccuseAny && !isMe;
           const armed = selectable && armedTargetId === player.playerId;
           const tone = revealedRole ? ROLE_TONES[revealedRole] : null;
+          const seatEmote = recentEmotes.find((e) => e.playerId === player.playerId)?.emote;
 
           const disc = (
             <span
@@ -243,7 +244,7 @@ export function CourtTable({
               )}
               {status === "GUESSING" && (
                 <span className="absolute -right-2 -top-2">
-                  <Diya flicker={ambientFlickerSeat === player.seatNumber} />
+                  <Diya delaySec={index * 0.55} />
                 </span>
               )}
               {player.isHost && (
@@ -315,6 +316,19 @@ export function CourtTable({
                 </>
               )}
               {badge}
+              {status === "GUESSING" && seatEmote && (
+                <span
+                  className={`mt-1 tag ${
+                    seatEmote === "SWEATING"
+                      ? "bg-madder-tint text-madder"
+                      : seatEmote === "SMIRKING"
+                      ? "bg-haldi-tint text-haldi-deep"
+                      : "bg-cotton text-ink"
+                  }`}
+                >
+                  {EMOTE_LABELS[seatEmote]}
+                </span>
+              )}
               {isCleared && <span className="mt-1 tag bg-indigo-tint text-indigo">Cleared</span>}
             </motion.div>
           );

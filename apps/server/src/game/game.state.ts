@@ -9,6 +9,7 @@ import type {
   RoomStatus,
   RoomVisibility,
   RoundResultPayload,
+  SeatEmote,
 } from "@rrcs/shared";
 import type { RoleAssignment } from "./role-assignment.js";
 
@@ -38,7 +39,8 @@ export interface InternalRoundState {
   guessedPlayerId: string | null;
   guessSubmitted: boolean;
   publicReveals: PublicRevealEntry[];
-  ambientFlickerSeat?: number;
+  spyglassClearedPlayerId?: string;
+  recentEmotes: SeatEmote[];
   startedAt: number;
 }
 
@@ -60,6 +62,7 @@ export interface InternalRoomState {
   phaseEndsAt: number | null;
   phaseTimer?: NodeJS.Timeout;
   botActionTimer?: NodeJS.Timeout;
+  botEmoteTimers?: NodeJS.Timeout[];
   emptyCleanupTimer?: NodeJS.Timeout;
   createdAt: number;
 }
@@ -103,8 +106,8 @@ export function toPublicRoomState(room: InternalRoomState): PublicRoomState {
     phaseEndsAt: room.phaseEndsAt,
     serverTime: Date.now(),
     publicReveals: room.currentRound?.publicReveals ?? [],
-    ambientFlickerSeat:
-      room.status === "GUESSING" ? room.currentRound?.ambientFlickerSeat : undefined,
+    spyglassUsedInMatch: room.secretClueUsedInMatch,
+    recentEmotes: room.currentRound?.recentEmotes ?? [],
     lastRoundResult: room.lastRoundResult,
     matchResult: room.matchResult,
     createdAt: room.createdAt,

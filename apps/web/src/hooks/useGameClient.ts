@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   SOCKET_EVENTS,
+  type EmoteType,
   type ErrorPayload,
   type HouseRulesConfig,
   type MatchResultPayload,
@@ -143,6 +144,17 @@ export function useGameClient(options: UseGameClientOptions = {}) {
       setState((prev) => ({ ...prev, matchResult: payload }));
     });
 
+    socket.on(SOCKET_EVENTS.SERVER.ROOM_CLOSED, () => {
+      setState((prev) => ({
+        ...prev,
+        room: null,
+        myRole: null,
+        secretClue: null,
+        roundResult: null,
+        matchResult: null,
+      }));
+    });
+
     socket.on(SOCKET_EVENTS.SERVER.ERROR_MESSAGE, (payload) => {
       setState((prev) => {
         const wasKicked = payload.code === "KICKED_FROM_ROOM";
@@ -209,6 +221,19 @@ export function useGameClient(options: UseGameClientOptions = {}) {
     }));
   }, []);
 
+  const closeRoom = useCallback(() => {
+    socketRef.current?.emit(SOCKET_EVENTS.CLIENT.ROOM_CLOSE, {});
+    setState((prev) => ({
+      ...prev,
+      room: null,
+      myRole: null,
+      secretClue: null,
+      roundResult: null,
+      matchResult: null,
+      queueStatus: { status: "IDLE" },
+    }));
+  }, []);
+
   const toggleReady = useCallback((ready: boolean) => {
     socketRef.current?.emit(SOCKET_EVENTS.CLIENT.LOBBY_READY, { ready });
   }, []);
@@ -234,6 +259,17 @@ export function useGameClient(options: UseGameClientOptions = {}) {
       roundId: state.room?.currentRoundId,
     });
   }, [state.room?.currentRoundId]);
+
+  const sendEmote = useCallback(
+    (emote: EmoteType) => {
+      if (!muteSound) soundFX.playClick();
+      socketRef.current?.emit(SOCKET_EVENTS.CLIENT.GAME_EMOTE, {
+        emote,
+        roundId: state.room?.currentRoundId,
+      });
+    },
+    [muteSound, state.room?.currentRoundId]
+  );
 
   const kickPlayer = useCallback((targetPlayerId: string) => {
     socketRef.current?.emit(SOCKET_EVENTS.CLIENT.ROOM_KICK, { targetPlayerId });
@@ -278,6 +314,7 @@ export function useGameClient(options: UseGameClientOptions = {}) {
       createPrivateRoom,
       joinPrivateRoom,
       leaveRoom,
+      closeRoom,
       toggleReady,
       startMatch,
       kickPlayer,
@@ -285,6 +322,7 @@ export function useGameClient(options: UseGameClientOptions = {}) {
       clearBots,
       pickChit,
       requestSecretClue,
+      sendEmote,
       submitGuess,
       markReadyNextRound,
       requestRematch,

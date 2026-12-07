@@ -1,5 +1,6 @@
 import type { HouseRulesConfig } from "./constants.js";
 import type {
+  EmoteType,
   ErrorPayload,
   MatchResultPayload,
   PublicPlayer,
@@ -19,6 +20,7 @@ export const SOCKET_EVENTS = {
     ROOM_CREATE: "room:create",
     ROOM_JOIN: "room:join",
     ROOM_LEAVE: "room:leave",
+    ROOM_CLOSE: "room:close",
     ROOM_SYNC: "room:sync",
     ROOM_KICK: "room:kick",
     ROOM_FILL_BOTS: "room:fill-bots",
@@ -28,6 +30,7 @@ export const SOCKET_EVENTS = {
     GAME_PICK_CHIT: "game:pick-chit",
     GAME_GUESS: "game:guess",
     GAME_SECRET_CLUE: "game:secret-clue",
+    GAME_EMOTE: "game:emote",
     ROUND_READY: "round:ready",
     MATCH_REMATCH: "match:rematch",
   },
@@ -36,6 +39,7 @@ export const SOCKET_EVENTS = {
     QUEUE_STATUS: "queue:status",
     MATCH_FOUND: "match:found",
     ROOM_STATE: "room:state",
+    ROOM_CLOSED: "room:closed",
     PLAYER_JOINED: "player:joined",
     PLAYER_LEFT: "player:left",
     GAME_YOUR_ROLE: "game:your-role",
@@ -55,6 +59,7 @@ export interface ClientToServerEvents {
   "room:create": (payload?: Partial<HouseRulesConfig>) => void;
   "room:join": (payload: { roomCode: string }) => void;
   "room:leave": (payload?: Record<string, never>) => void;
+  "room:close": (payload?: Record<string, never>) => void;
   "room:sync": (payload?: Record<string, never>) => void;
   "room:kick": (payload: { targetPlayerId: string }) => void;
   "room:fill-bots": (payload?: Record<string, never>) => void;
@@ -64,6 +69,7 @@ export interface ClientToServerEvents {
   "game:pick-chit": (payload: { chitIndex: number; roundId?: string }) => void;
   "game:guess": (payload: { targetPlayerId: string; roundId?: string }) => void;
   "game:secret-clue": (payload?: { roundId?: string }) => void;
+  "game:emote": (payload: { emote: EmoteType; roundId?: string }) => void;
   "round:ready": (payload?: Record<string, never>) => void;
   "match:rematch": (payload?: Record<string, never>) => void;
 }
@@ -77,6 +83,7 @@ export interface ServerToClientEvents {
   "queue:status": (payload: QueueStatusPayload) => void;
   "match:found": (payload: { roomId: string }) => void;
   "room:state": (payload: PublicRoomState) => void;
+  "room:closed": (payload: { roomId: string; reason: string }) => void;
   "player:joined": (payload: PublicPlayer) => void;
   "player:left": (payload: { playerId: string }) => void;
   "game:your-role": (payload: YourRolePayload) => void;

@@ -85,6 +85,14 @@ export interface MatchResultPayload {
   roundHistory: RoundResultPayload[];
 }
 
+export type EmoteType = "SWEATING" | "INNOCENT" | "POINTING" | "SMIRKING";
+
+export interface SeatEmote {
+  playerId: string;
+  emote: EmoteType;
+  at: number;
+}
+
 export interface PublicRoomState {
   roomId: string;
   roomCode?: string;
@@ -100,7 +108,8 @@ export interface PublicRoomState {
   phaseEndsAt: number | null;
   serverTime: number;
   publicReveals: PublicRevealEntry[];
-  ambientFlickerSeat?: number;
+  spyglassUsedInMatch: boolean;
+  recentEmotes: SeatEmote[];
   lastRoundResult?: RoundResultPayload;
   matchResult?: MatchResultPayload;
   createdAt: number;

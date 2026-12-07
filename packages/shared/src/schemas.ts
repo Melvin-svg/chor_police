@@ -46,6 +46,11 @@ export const gameSecretClueSchema = z.object({
   roundId: z.string().uuid().optional(),
 });
 
+export const gameEmoteSchema = z.object({
+  emote: z.enum(["SWEATING", "INNOCENT", "POINTING", "SMIRKING"]),
+  roundId: z.string().uuid().optional(),
+});
+
 export const roomJoinSchema = z.object({
   roomCode: roomCodeSchema,
 });

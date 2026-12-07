@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import {
   ALL_ROLES,
+  type EmoteType,
   type MatchResultPayload,
   type PublicRevealEntry,
   type PublicRoomState,
@@ -133,6 +134,7 @@ export class GameService {
       guessedPlayerId: null,
       guessSubmitted: false,
       publicReveals: [],
+      recentEmotes: [],
       startedAt: Date.now(),
     };
 
@@ -253,18 +255,6 @@ export class GameService {
     }
     round.publicReveals = publicReveals;
 
-    // Subtle atmospheric easter egg: 60% chance the Chor's seat diya flickers, 40% chance an innocent seat
-    const nonSipahiPlayers = room.players.filter((p) => p.playerId !== round.sipahiPlayerId);
-    const chorPlayer = room.players.find((p) => p.playerId === round.chorPlayerId);
-    const innocents = nonSipahiPlayers.filter((p) => p.playerId !== round.chorPlayerId);
-    if (chorPlayer && innocents.length > 0) {
-      const pickChor = crypto.randomInt(0, 100) < 60;
-      const chosen = pickChor
-        ? chorPlayer
-        : innocents[crypto.randomInt(0, innocents.length)];
-      round.ambientFlickerSeat = chosen.seatNumber;
-    }
-
     assertTransition(room.status, "GUESSING");
     room.status = "GUESSING";
 
@@ -283,26 +273,92 @@ export class GameService {
       }
     }, guessMs);
 
-    // If Sipahi is an AI practice bot, schedule a natural-paced automatic guess
+    // Schedule natural bot bluffing / table tells during GUESSING
+    room.botEmoteTimers = [];
+    const nonSipahiBots = room.players.filter(
+      (p) => p.isBot && p.playerId !== round.sipahiPlayerId
+    );
+    if (nonSipahiBots.length > 0 && guessMs >= 1000) {
+      for (const bot of nonSipahiBots) {
+        if (crypto.randomInt(0, 100) >= 65) continue;
+        const emoteDelay = 450 + crypto.randomInt(0, Math.min(900, Math.max(200, Math.floor(guessMs / 3))));
+        const timer = setTimeout(() => {
+          if (room.status !== "GUESSING" || room.currentRound?.roundId !== round.roundId) return;
+          const isBotChor = bot.playerId === round.chorPlayerId;
+          const emote: EmoteType = isBotChor
+            ? crypto.randomInt(0, 100) < 58
+              ? "INNOCENT"
+              : "SWEATING"
+            : (["INNOCENT", "POINTING", "SMIRKING"] as const)[crypto.randomInt(0, 3)];
+          this.sendEmote(bot.playerId, emote, round.roundId);
+        }, emoteDelay);
+        room.botEmoteTimers.push(timer);
+      }
+    }
+
+    // If Sipahi is an AI practice bot, schedule smart weighted deduction
     const sipahi = room.players.find((p) => p.playerId === round.sipahiPlayerId);
     if (sipahi?.isBot) {
-      const candidates = room.players
-        .filter((p) => p.playerId !== sipahi.playerId)
-        .map((p) => p.playerId);
-      const thinkMs = Math.min(2200, Math.max(600, Math.floor(guessMs / 3)));
+      const thinkMs = Math.min(2400, Math.max(600, Math.floor(guessMs / 3)));
       room.botActionTimer = setTimeout(() => {
         room.botActionTimer = undefined;
         if (
-          room.status === "GUESSING" &&
-          room.currentRound?.roundId === round.roundId &&
-          !room.currentRound.guessSubmitted &&
-          candidates.length > 0
+          room.status !== "GUESSING" ||
+          room.currentRound?.roundId !== round.roundId ||
+          room.currentRound.guessSubmitted
         ) {
-          const pick = candidates[crypto.randomInt(0, candidates.length)];
-          this.submitGuess(sipahi.playerId, pick, round.roundId);
+          return;
         }
+
+        // Bot Sipahi may use the match's 1x Royal Spyglass power-up
+        if (!room.secretClueUsedInMatch && crypto.randomInt(0, 100) < 50) {
+          try {
+            this.requestSecretClue(sipahi.playerId, round.roundId);
+          } catch {
+            // Ignore if unavailable
+          }
+        }
+
+        const clearedId = round.spyglassClearedPlayerId;
+        const candidates = room.players.filter(
+          (p) => p.playerId !== sipahi.playerId && p.playerId !== clearedId
+        );
+        if (candidates.length === 0) return;
+
+        // Weight guesses toward nervous/suspicious tells ("SWEATING" = 3, "SMIRKING" = 2, others = 1)
+        const weightedPool: string[] = [];
+        for (const c of candidates) {
+          const tell = round.recentEmotes.find((e) => e.playerId === c.playerId)?.emote;
+          const weight = tell === "SWEATING" ? 3 : tell === "SMIRKING" ? 2 : 1;
+          for (let w = 0; w < weight; w++) {
+            weightedPool.push(c.playerId);
+          }
+        }
+        const pick = weightedPool[crypto.randomInt(0, weightedPool.length)];
+        this.submitGuess(sipahi.playerId, pick, round.roundId);
       }, thinkMs);
     }
+  }
+
+  sendEmote(playerId: string, emote: EmoteType, roundId?: string): InternalRoomState {
+    const room = this.roomService.getRoomForPlayer(playerId);
+    if (!room) {
+      throw new RoomError("NOT_IN_ROOM", "You are not currently in a room");
+    }
+    if (room.status !== "GUESSING" || !room.currentRound) {
+      throw new RoomError("INVALID_STATE", "Table tells can only be sent during investigation");
+    }
+    const round = room.currentRound;
+    if (roundId && roundId !== round.roundId) {
+      throw new RoomError("STALE_ROUND", "Expired round");
+    }
+
+    round.recentEmotes = [
+      ...round.recentEmotes.filter((e) => e.playerId !== playerId),
+      { playerId, emote, at: Date.now() },
+    ];
+    this.broadcastState(room);
+    return room;
   }
 
   requestSecretClue(playerId: string, roundId?: string): SecretCluePayload {
@@ -318,7 +374,7 @@ export class GameService {
       throw new RoomError("STALE_ROUND", "Expired round");
     }
     if (round.sipahiPlayerId !== playerId) {
-      throw new RoomError("FORBIDDEN", "Only the Sipahi can hear the court whisper");
+      throw new RoomError("FORBIDDEN", "Only the Sipahi can use the Royal Spyglass");
     }
     if (room.secretClueUsedInMatch) {
       throw new RoomError("CLUE_ALREADY_USED", "The Royal Spyglass can only be used once per match");
@@ -333,16 +389,19 @@ export class GameService {
 
     room.secretClueUsedInMatch = true;
     const cleared = innocentCandidates[crypto.randomInt(0, innocentCandidates.length)];
+    round.spyglassClearedPlayerId = cleared.playerId;
+
     const payload: SecretCluePayload = {
       roundId: round.roundId,
       clearedPlayerId: cleared.playerId,
-      clueText: `Court Whisper: Palace guards spotted ${cleared.nickname} by the royal treasury — unlikely to be the Chor.`,
+      clueText: `Royal Spyglass: ${cleared.nickname} was seen away from the vault — not the Chor.`,
     };
 
     const sipahi = room.players.find((p) => p.playerId === playerId);
     if (sipahi?.socketId) {
       this.broadcaster.emitSecretClue(sipahi.socketId, payload);
     }
+    this.broadcastState(room);
     return payload;
   }
 
@@ -620,6 +679,10 @@ export class GameService {
     if (room.botActionTimer) {
       clearTimeout(room.botActionTimer);
       room.botActionTimer = undefined;
+    }
+    if (room.botEmoteTimers) {
+      for (const t of room.botEmoteTimers) clearTimeout(t);
+      room.botEmoteTimers = undefined;
     }
   }
 }

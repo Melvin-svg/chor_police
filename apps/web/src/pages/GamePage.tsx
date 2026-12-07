@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import type { PublicRoomState, RoundResultPayload, SecretCluePayload, YourRolePayload } from "@rrcs/shared";
-import { Check, LogOut, Smartphone } from "lucide-react";
+import type {
+  EmoteType,
+  PublicRoomState,
+  RoundResultPayload,
+  SecretCluePayload,
+  YourRolePayload,
+} from "@rrcs/shared";
+import { Check, Eye, LogOut, Smartphone } from "lucide-react";
 import { CelebrationBurst } from "../components/CelebrationBurst";
 import { CharacterCard } from "../components/CharacterCard";
 import { CourtTable } from "../components/CourtTable";
@@ -20,6 +26,7 @@ interface GamePageProps {
   onPickChit: (chitIndex: number) => void;
   onSubmitGuess: (targetPlayerId: string) => void;
   onRequestSecretClue: () => void;
+  onSendEmote?: (emote: EmoteType) => void;
   onReadyNextRound: () => void;
   onLeaveRoom: () => void;
 }
@@ -54,6 +61,7 @@ export function GamePage({
   onPickChit,
   onSubmitGuess,
   onRequestSecretClue,
+  onSendEmote,
   onReadyNextRound,
   onLeaveRoom,
 }: GamePageProps) {
@@ -184,11 +192,10 @@ export function GamePage({
               chits={room.chits}
               hasPickedChit={hasPickedChit}
               publicReveals={room.publicReveals}
-              ambientFlickerSeat={room.ambientFlickerSeat}
+              recentEmotes={room.recentEmotes}
               secretClue={secretClue}
               onPickChit={onPickChit}
               onAccusePlayer={onSubmitGuess}
-              onRequestSecretClue={onRequestSecretClue}
             />
           </section>
 
@@ -204,21 +211,67 @@ export function GamePage({
 
             {room.status === "GUESSING" && (
               <div
-                className={`mx-auto mt-5 max-w-[360px] rounded-2xl border px-4 py-3 ${
+                className={`mx-auto mt-5 max-w-[360px] space-y-3 rounded-2xl border px-4 py-3 ${
                   isSipahi ? "border-leaf/40 bg-leaf-tint" : "border-line bg-paper"
                 }`}
                 aria-live="polite"
               >
                 {isSipahi ? (
-                  <p className="text-ink">
-                    <strong>You're the Sipahi.</strong> Everyone knows it. Tap the player you think is the Chor, then confirm.
-                    Catch them for +500.
-                  </p>
+                  <>
+                    <p className="text-ink">
+                      <strong>You&apos;re the Sipahi.</strong> Everyone knows it. Tap the player you think is the Chor, then confirm.
+                      Catch them for +500.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={room.spyglassUsedInMatch || Boolean(secretClue)}
+                      onClick={() => {
+                        soundFX.playClick();
+                        onRequestSecretClue();
+                      }}
+                      className="btn btn-indigo btn-sm w-full"
+                    >
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                      {secretClue
+                        ? "Royal Spyglass used this round"
+                        : room.spyglassUsedInMatch
+                        ? "Royal Spyglass already spent"
+                        : "Use Royal Spyglass (1 per match)"}
+                    </button>
+                  </>
                 ) : (
-                  <p className="text-ink">
-                    <strong>{sipahiName}</strong> is studying faces.{" "}
-                    {myRole?.role === "CHOR" ? "Look bored. Very bored." : "Don't look guilty, even though you're not."}
-                  </p>
+                  <>
+                    <p className="text-ink">
+                      <strong>{sipahiName}</strong> is studying faces.{" "}
+                      {myRole?.role === "CHOR" ? "Look bored. Very bored." : "Don't look guilty, even though you're not."}
+                    </p>
+                    {room.spyglassUsedInMatch && (
+                      <p className="text-xs font-semibold text-indigo">
+                        The Sipahi has used this match&apos;s Royal Spyglass.
+                      </p>
+                    )}
+                    {onSendEmote && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(
+                          [
+                            ["INNOCENT", "Not me!"],
+                            ["SWEATING", "Sweating"],
+                            ["POINTING", "Suspects..."],
+                            ["SMIRKING", "Smirking"],
+                          ] as const
+                        ).map(([code, label]) => (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => onSendEmote(code)}
+                            className="btn btn-ghost btn-sm !min-h-8 px-2.5 py-1 text-xs"
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -251,7 +304,6 @@ export function GamePage({
                 roundResult={roundResult}
                 onPickChit={() => {}}
                 onAccusePlayer={() => {}}
-                onRequestSecretClue={() => {}}
               />
             </div>
 

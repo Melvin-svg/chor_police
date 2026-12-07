@@ -124,7 +124,7 @@ export function HomePage({
     RAJA: "Top score every round, and nothing to do but look innocent.",
     RANI: "Second-highest chit. Keep a straight face.",
     MANTRI: "Solid points. A calm Mantri is the Chor's best cover.",
-    SIPAHI: `Reveals themselves and gets ${guessSeconds} seconds to point at the Chor. Right: +${bonus}.`,
+    SIPAHI: `Reveals themselves and gets ${guessSeconds} seconds to point at the Chor (+${bonus} if right), plus one Royal Spyglass clue per match.`,
     CHOR: "Zero points unless the Sipahi points at someone else.",
   };
 

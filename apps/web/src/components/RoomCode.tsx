@@ -1,15 +1,30 @@
 import { useEffect, useState } from "react";
 import type { NetworkInfoPayload } from "@rrcs/shared";
-import QRCode from "qrcode";
 import { Check, Copy, Link2, QrCode } from "lucide-react";
 
 interface RoomCodeProps {
   roomCode: string;
 }
 
+function resolveLanBaseUrls(info: NetworkInfoPayload): string[] {
+  const currentPort = window.location.port;
+  const isViteDev = import.meta.env.DEV && currentPort && currentPort !== String(info.port);
+  if (!isViteDev) return info.lanUrls;
+
+  return info.lanUrls.map((url) => {
+    try {
+      const parsed = new URL(url);
+      parsed.port = currentPort;
+      return parsed.origin;
+    } catch {
+      return url;
+    }
+  });
+}
+
 export function RoomCode({ roomCode }: RoomCodeProps) {
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
-  const [networkInfo, setNetworkInfo] = useState<NetworkInfoPayload | null>(null);
+  const [lanUrls, setLanUrls] = useState<string[]>([]);
   const [selectedBaseUrl, setSelectedBaseUrl] = useState<string>(window.location.origin);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [showQr, setShowQr] = useState(true);
@@ -20,12 +35,13 @@ export function RoomCode({ roomCode }: RoomCodeProps) {
       .then((res) => (res.ok ? (res.json() as Promise<NetworkInfoPayload>) : null))
       .then((info) => {
         if (!active || !info) return;
-        setNetworkInfo(info);
+        const resolvedUrls = resolveLanBaseUrls(info);
+        setLanUrls(resolvedUrls);
         if (
-          info.primaryLanUrl &&
+          resolvedUrls[0] &&
           (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
         ) {
-          setSelectedBaseUrl(info.primaryLanUrl);
+          setSelectedBaseUrl(resolvedUrls[0]);
         }
       })
       .catch(() => {
@@ -39,12 +55,17 @@ export function RoomCode({ roomCode }: RoomCodeProps) {
   const inviteUrl = `${selectedBaseUrl}/join/${roomCode}`;
 
   useEffect(() => {
+    if (!showQr) return;
     let cancelled = false;
-    QRCode.toDataURL(inviteUrl, {
-      width: 320,
-      margin: 1,
-      color: { dark: "#2b1d16", light: "#fffdf7" },
-    })
+    // Dynamically import qrcode only when QR rendering is visible to keep initial phone bundle small
+    import("qrcode")
+      .then((mod) =>
+        mod.default.toDataURL(inviteUrl, {
+          width: 320,
+          margin: 1,
+          color: { dark: "#2b1d16", light: "#fffdf7" },
+        })
+      )
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })
@@ -54,7 +75,7 @@ export function RoomCode({ roomCode }: RoomCodeProps) {
     return () => {
       cancelled = true;
     };
-  }, [inviteUrl]);
+  }, [inviteUrl, showQr]);
 
   const copyText = async (text: string, type: "code" | "link") => {
     try {
@@ -119,7 +140,7 @@ export function RoomCode({ roomCode }: RoomCodeProps) {
             <p className="rounded-lg border border-line bg-paper px-3 py-1.5 font-mono text-sm text-indigo [overflow-wrap:anywhere]">
               {inviteUrl}
             </p>
-            {networkInfo && networkInfo.lanUrls.length > 1 && (
+            {lanUrls.length > 1 && (
               <div>
                 <label htmlFor="lan-interface-select" className="label">
                   Network address
@@ -130,7 +151,7 @@ export function RoomCode({ roomCode }: RoomCodeProps) {
                   onChange={(e) => setSelectedBaseUrl(e.target.value)}
                   className="field mt-1 !min-h-10 !py-1.5 text-sm"
                 >
-                  {networkInfo.lanUrls.map((url) => (
+                  {lanUrls.map((url) => (
                     <option key={url} value={url}>
                       {url}
                     </option>

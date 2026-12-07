@@ -1,33 +1,30 @@
-# Raja Rani Chor Sipahi
+# Raja Rani Chor Sipahi (v1 LAN Party Edition)
 
-Browser-based real-time 5-player multiplayer party game built from [raja-rani-chor-sipahi-architecture.md](./raja-rani-chor-sipahi-architecture.md).
+Browser-based real-time 5-player multiplayer party game inspired by [raja-rani-chor-sipahi-architecture.md](./raja-rani-chor-sipahi-architecture.md).
 
 ## Workspace Layout
 
 - `packages/shared` — Shared TypeScript types, role metadata, `GAME_RULES`, Zod validation schemas, and Socket.IO event contracts.
-- `apps/server` — Authoritative Node.js + Express + Socket.IO game server (crypto role assignment, state machine, scoring, private rooms, Quick Play matchmaking, rate limiting).
-- `apps/web` — React + Vite + Tailwind CSS + Framer Motion royal-court UI.
-- `prisma/schema.prisma` — PostgreSQL schema ready for durable persistence.
-- `infra/docker/docker-compose.yml` — Local PostgreSQL 16 and Redis 7 services.
+- `apps/server` — Authoritative Node.js + Express + Socket.IO LAN game server (crypto role shuffle, chit picking, state machine, scoring, Royal Spyglass power-up, AI practice bots, rate limiting, and zero external database dependencies for v1).
+- `apps/web` — React + Vite + Tailwind CSS + Framer Motion UI, scannable LAN QR join, Hold-to-Peek chits, and lazy-loaded 5-player test lab (`/sandbox`).
 
-## Local Development
+## Local & LAN Development
 
 1. Install dependencies:
    ```bash
    npm install
    ```
-2. Build the shared package:
+2. Build packages:
    ```bash
-   npm run build --workspace=@rrcs/shared
+   npm run build
    ```
 3. Run tests:
    ```bash
    npm test
    ```
-4. Start both server (`http://localhost:4000`) and web client (`http://localhost:5173`):
+4. Start both server (`0.0.0.0:4000`) and Vite frontend (`http://localhost:5173`):
    ```bash
-   npm run dev:server
-   npm run dev:web
+   npm run dev
    ```
 
-To test 5 players locally on one machine, open five browser tabs to `http://localhost:5173` (guest sessions use per-tab `sessionStorage` so each tab acts as an independent player).
+Friends on the same Wi-Fi or mobile hotspot can scan the room's QR code to join directly (`http://<LAN-IP>:5173/join/<CODE>` in dev, or `http://<LAN-IP>:4000/join/<CODE>` when running `npm start` on the server).

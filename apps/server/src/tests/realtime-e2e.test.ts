@@ -507,4 +507,74 @@ describe("5-client realtime game flow & security", () => {
     const netJson = (await netRes.json()) as { port: number; lanUrls: string[] };
     expect(Array.isArray(netJson.lanUrls)).toBe(true);
   });
+
+  it("frees all 5 players when host closes a room mid-round and supports guessing emotes", async () => {
+    (GAME_RULES.round as { lobbyCountdownSeconds: number }).lobbyCountdownSeconds = 0.05;
+    (GAME_RULES.round as { roleRevealSeconds: number }).roleRevealSeconds = 0.05;
+
+    const { baseUrl } = await startTestServer();
+    const players = await Promise.all([
+      connectPlayer(baseUrl, "Lab1"),
+      connectPlayer(baseUrl, "Lab2"),
+      connectPlayer(baseUrl, "Lab3"),
+      connectPlayer(baseUrl, "Lab4"),
+      connectPlayer(baseUrl, "Lab5"),
+    ]);
+    clients.push(...players.map((p) => p.socket));
+
+    const createdPromise = waitForEvent<PublicRoomState>(
+      players[0].socket,
+      SOCKET_EVENTS.SERVER.ROOM_STATE
+    );
+    players[0].socket.emit(SOCKET_EVENTS.CLIENT.ROOM_CREATE, {});
+    const created = await createdPromise;
+
+    for (const p of players.slice(1)) {
+      const joined = waitForEvent<PublicRoomState>(p.socket, SOCKET_EVENTS.SERVER.ROOM_STATE);
+      p.socket.emit(SOCKET_EVENTS.CLIENT.ROOM_JOIN, { roomCode: created.roomCode! });
+      await joined;
+    }
+
+    for (const p of players) {
+      p.socket.emit(SOCKET_EVENTS.CLIENT.LOBBY_READY, { ready: true });
+    }
+    await new Promise((r) => setTimeout(r, 40));
+
+    const guessingPromise = new Promise<void>((resolve) => {
+      const handler = (s: PublicRoomState) => {
+        if (s.status === "GUESSING") {
+          players[0].socket.off(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+          resolve();
+        }
+      };
+      players[0].socket.on(SOCKET_EVENTS.SERVER.ROOM_STATE, handler);
+    });
+
+    players[0].socket.emit(SOCKET_EVENTS.CLIENT.ROOM_START, {});
+    await guessingPromise;
+
+    // Player 2 sends a bluff emote during GUESSING
+    const emoteStatePromise = waitForEvent<PublicRoomState>(
+      players[0].socket,
+      SOCKET_EVENTS.SERVER.ROOM_STATE
+    );
+    players[1].socket.emit(SOCKET_EVENTS.CLIENT.GAME_EMOTE, { emote: "SWEATING" });
+    const emoteState = await emoteStatePromise;
+    expect(emoteState.recentEmotes.some((e) => e.playerId === players[1].playerId && e.emote === "SWEATING")).toBe(true);
+
+    // Host closes room mid-round (Reset Lab behavior) -> all players receive room:closed and can create a fresh room
+    const closedPromises = players.map((p) =>
+      waitForEvent<{ roomId: string; reason: string }>(p.socket, SOCKET_EVENTS.SERVER.ROOM_CLOSED)
+    );
+    players[0].socket.emit(SOCKET_EVENTS.CLIENT.ROOM_CLOSE, {});
+    await Promise.all(closedPromises);
+
+    const newRoomPromise = waitForEvent<PublicRoomState>(
+      players[0].socket,
+      SOCKET_EVENTS.SERVER.ROOM_STATE
+    );
+    players[0].socket.emit(SOCKET_EVENTS.CLIENT.ROOM_CREATE, {});
+    const newRoom = await newRoomPromise;
+    expect(newRoom.roomId).not.toBe(created.roomId);
+  });
 });

@@ -169,8 +169,14 @@ export function SandboxPage() {
     autoCreateRequestedRef.current = false;
     autoReadyAndStartRef.current = false;
     setPendingAutoJoinCode(null);
+
+    if (slot0.state.room) {
+      // Host closes the room atomically so all 5 seats are freed on the server regardless of phase
+      slot0.actions.closeRoom();
+    }
     slots.forEach((s) => {
-      if (s.state.room) {
+      s.actions.clearError();
+      if (s.state.room && s.state.room.roomId !== slot0.state.room?.roomId) {
         s.actions.leaveRoom();
       }
     });
@@ -232,6 +238,7 @@ export function SandboxPage() {
         onPickChit={actions.pickChit}
         onSubmitGuess={actions.submitGuess}
         onRequestSecretClue={actions.requestSecretClue}
+        onSendEmote={actions.sendEmote}
         onReadyNextRound={actions.markReadyNextRound}
         onLeaveRoom={actions.leaveRoom}
       />
@@ -239,9 +246,25 @@ export function SandboxPage() {
   };
 
   const roundResult = slot0.state.roundResult;
+  const firstSlotError = slots.find((s) => s.state.error)?.state.error;
 
   return (
     <div className="mx-auto max-w-7xl">
+      {firstSlotError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-madder/30 bg-madder-tint px-4 py-2.5 text-sm text-ink"
+        >
+          <span>{firstSlotError.message}</span>
+          <button
+            type="button"
+            onClick={() => slots.forEach((s) => s.actions.clearError())}
+            className="btn btn-ghost btn-sm"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[clamp(32px,5vw,46px)] text-ink">Five-player test lab</h1>

@@ -2,6 +2,7 @@ import { Server as SocketIOServer, type Socket } from "socket.io";
 import type { Server as HttpServer } from "node:http";
 import {
   SOCKET_EVENTS,
+  gameEmoteSchema,
   gameGuessSchema,
   gamePickChitSchema,
   gameSecretClueSchema,
@@ -324,9 +325,29 @@ export function attachSocketHandlers(deps: {
           playerId: auth.playerId,
         });
       }
-      if (result.room.status !== "CLOSED") {
+      if (!result.closed && result.room.status !== "CLOSED") {
         gameService.broadcastState(result.room);
       }
+    });
+
+    socket.on(SOCKET_EVENTS.CLIENT.ROOM_CLOSE, () => {
+      const auth = requireAuth(socket);
+      if (!auth) return;
+
+      const room = roomService.getRoomForPlayer(auth.playerId);
+      if (!room) return;
+      if (room.hostPlayerId !== auth.playerId) {
+        emitError(socket, "FORBIDDEN", "Only the room host can close the room");
+        return;
+      }
+
+      const roomId = room.roomId;
+      roomService.closeRoom(roomId, "host_closed");
+      io.to(roomId).emit(SOCKET_EVENTS.SERVER.ROOM_CLOSED, {
+        roomId,
+        reason: "host_closed",
+      });
+      io.in(roomId).socketsLeave(roomId);
     });
 
     socket.on(SOCKET_EVENTS.CLIENT.ROOM_SYNC, () => {
@@ -455,6 +476,24 @@ export function attachSocketHandlers(deps: {
 
       try {
         gameService.requestSecretClue(auth.playerId, parsed.data.roundId);
+      } catch (err) {
+        handleActionError(socket, err);
+      }
+    });
+
+    socket.on(SOCKET_EVENTS.CLIENT.GAME_EMOTE, (rawPayload) => {
+      if (!checkRate(socket, "game_emote", 20, 10_000)) return;
+      const auth = requireAuth(socket);
+      if (!auth) return;
+
+      const parsed = gameEmoteSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        emitError(socket, "INVALID_INPUT", "Invalid emote");
+        return;
+      }
+
+      try {
+        gameService.sendEmote(auth.playerId, parsed.data.emote, parsed.data.roundId);
       } catch (err) {
         handleActionError(socket, err);
       }

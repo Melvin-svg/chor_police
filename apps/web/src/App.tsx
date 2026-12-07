@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { AlertCircle, FlaskConical, Volume2, VolumeX, X } from "lucide-react";
 import { useGameClient } from "./hooks/useGameClient";
@@ -7,7 +7,10 @@ import { GamePage } from "./pages/GamePage";
 import { HomePage } from "./pages/HomePage";
 import { LobbyPage } from "./pages/LobbyPage";
 import { ResultsPage } from "./pages/ResultsPage";
-import { SandboxPage } from "./pages/SandboxPage";
+
+const SandboxPage = lazy(() =>
+  import("./pages/SandboxPage").then((mod) => ({ default: mod.SandboxPage }))
+);
 
 function extractInviteCodeFromUrl(): string {
   const match = window.location.pathname.match(/^\/join\/([A-Za-z0-9]{6})\/?$/);
@@ -74,7 +77,19 @@ export function App() {
     : "game";
 
   const renderContent = () => {
-    if (sandboxMode) return <SandboxPage />;
+    if (sandboxMode) {
+      return (
+        <Suspense
+          fallback={
+            <div className="panel mx-auto max-w-md p-8 text-center text-ink-soft">
+              Loading 5-player test lab...
+            </div>
+          }
+        >
+          <SandboxPage />
+        </Suspense>
+      );
+    }
 
     if (!activeRoom) {
       return (
@@ -127,6 +142,7 @@ export function App() {
         onPickChit={actions.pickChit}
         onSubmitGuess={actions.submitGuess}
         onRequestSecretClue={actions.requestSecretClue}
+        onSendEmote={actions.sendEmote}
         onReadyNextRound={actions.markReadyNextRound}
         onLeaveRoom={actions.leaveRoom}
       />
